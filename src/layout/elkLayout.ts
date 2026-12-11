@@ -43,18 +43,31 @@ export function measureNode(node: GlyphNode): { width: number; height: number } 
   return { width, height };
 }
 
-function getSideAnchor(node: PositionedNode, side: PortSide): Point {
-  const cx = node.x + node.width / 2;
-  const cy = node.y + node.height / 2;
+export interface LayoutOptions {
+  fanSharedAnchors?: boolean;
+}
+
+function getSideAnchor(
+  node: PositionedNode,
+  side: PortSide,
+  slotIndex = 0,
+  slotCount = 1,
+): Point {
+  // Distribute multiple edges along a shared side cleanly without hitting corners
+  const t =
+    slotCount <= 1
+      ? 0.5
+      : 0.22 + (0.56 * slotIndex) / Math.max(1, slotCount - 1);
+
   switch (side) {
     case 'north':
-      return { x: cx, y: node.y };
+      return { x: node.x + node.width * t, y: node.y };
     case 'south':
-      return { x: cx, y: node.y + node.height };
+      return { x: node.x + node.width * t, y: node.y + node.height };
     case 'west':
-      return { x: node.x, y: cy };
+      return { x: node.x, y: node.y + node.height * t };
     case 'east':
-      return { x: node.x + node.width, y: cy };
+      return { x: node.x + node.width, y: node.y + node.height * t };
   }
 }
 
@@ -129,6 +142,8 @@ function buildSideAnchoredRoute(
   direction: LayoutDirection,
   explicitSourceSide?: PortSide,
   explicitTargetSide?: PortSide,
+  sourceSlot: { index: number; count: number } = { index: 0, count: 1 },
+  targetSlot: { index: number; count: number } = { index: 0, count: 1 },
 ): Point[] {
   const inferred = inferSides(from, to, direction);
   const sourceSide = explicitSourceSide ?? inferred.sourceSide;
@@ -145,8 +160,8 @@ function buildSideAnchoredRoute(
     return simplifyOrthogonal([start, p1, { x: p1.x, y: p2.y }, p2, end]);
   }
 
-  const start = getSideAnchor(from, sourceSide);
-  const end = getSideAnchor(to, targetSide);
+  const start = getSideAnchor(from, sourceSide, sourceSlot.index, sourceSlot.count);
+  const end = getSideAnchor(to, targetSide, targetSlot.index, targetSlot.count);
   const nStart = getSideNormal(sourceSide);
   const nEnd = getSideNormal(targetSide);
 
@@ -247,7 +262,11 @@ function computePolylineMidpoint(points: Point[]): Point | undefined {
   return points[Math.floor(points.length / 2)];
 }
 
-export async function layoutDocument(doc: GlyphDocument): Promise<LayoutResult> {
+export async function layoutDocument(
+  doc: GlyphDocument,
+  options: LayoutOptions = {},
+): Promise<LayoutResult> {
+  const fanSharedAnchors = options.fanSharedAnchors ?? true;
   const direction: LayoutDirection = doc.layout?.direction ?? 'TB';
   const nodeSpacing = doc.layout?.nodeSpacing ?? 40;
   const rankSpacing = doc.layout?.rankSpacing ?? 60;
@@ -328,6 +347,11 @@ export async function layoutDocument(doc: GlyphDocument): Promise<LayoutResult> 
 
   const laidOut = await elk.layout(graph);
 
+  // Shift ELK's Y-down output upward by its total height so all auto-laid-out
+  // nodes sit in Quadrant I (+X, +Y in Cartesian Y-up coordinates).
+  const elkTotalHeight = Math.round(laidOut.height ?? 300);
+  const yShift = -elkTotalHeight;
+
   const positionedNodesMap = new Map<string, PositionedNode>();
   const positionedGroups: PositionedGroup[] = [];
   const containerOffsets = new Map<string, Point>();
@@ -373,7 +397,7 @@ export async function layoutDocument(doc: GlyphDocument): Promise<LayoutResult> 
     }
   }
 
-  walk(laidOut, 0, 0);
+  walk(laidOut, 0, yShift);
 
   // If any member of a group is pinned, expand/adjust the group bounds to wrap its members
   for (const pg of positionedGroups) {
@@ -405,7 +429,34 @@ export async function layoutDocument(doc: GlyphDocument): Promise<LayoutResult> 
       }
     }
   }
-  collectEdges(laidOut, 0, 0);
+  collectEdges(laidOut, 0, yShift);
+
+  // Pre-compute shared side anchor slots for custom-routed edges
+  const sideBuckets = new Map<string, string[]>();
+  const edgeSides = new Map<
+    string,
+    { sourceSide: PortSide; targetSide: PortSide; custom: boolean }
+  >();
+
+  for (const edge of doc.edges) {
+    const sourceNode = positionedNodesMap.get(edge.source);
+    const targetNode = positionedNodesMap.get(edge.target);
+    if (!sourceNode || !targetNode) continue;
+    const hasExplicitSides = Boolean(edge.sourceSide || edge.targetSide);
+    const usesPinned = sourceNode.pinned || targetNode.pinned;
+    const inferred = inferSides(sourceNode, targetNode, direction);
+    const sourceSide = edge.sourceSide ?? inferred.sourceSide;
+    const targetSide = edge.targetSide ?? inferred.targetSide;
+    const custom = hasExplicitSides || usesPinned;
+    edgeSides.set(edge.id, { sourceSide, targetSide, custom });
+
+    if (fanSharedAnchors && custom) {
+      const sKey = `${edge.source}:${sourceSide}`;
+      const tKey = `${edge.target}:${targetSide}`;
+      sideBuckets.set(sKey, [...(sideBuckets.get(sKey) ?? []), `s:${edge.id}`]);
+      sideBuckets.set(tKey, [...(sideBuckets.get(tKey) ?? []), `t:${edge.id}`]);
+    }
+  }
 
   const routedEdges: RoutedEdge[] = [];
   for (const edge of doc.edges) {
@@ -414,10 +465,9 @@ export async function layoutDocument(doc: GlyphDocument): Promise<LayoutResult> 
     if (!sourceNode || !targetNode) continue;
 
     let points: Point[] = [];
-    const hasExplicitSides = Boolean(edge.sourceSide || edge.targetSide);
-    const usesPinned = sourceNode.pinned || targetNode.pinned;
+    const meta = edgeSides.get(edge.id)!;
 
-    if (!usesPinned && !hasExplicitSides) {
+    if (!meta.custom) {
       const found = elkEdgeMap.get(edge.id);
       const section = found?.edge.sections?.[0];
       if (section) {
@@ -437,12 +487,23 @@ export async function layoutDocument(doc: GlyphDocument): Promise<LayoutResult> 
     }
 
     if (points.length < 2) {
+      const sBucket = sideBuckets.get(`${edge.source}:${meta.sourceSide}`) ?? [];
+      const tBucket = sideBuckets.get(`${edge.target}:${meta.targetSide}`) ?? [];
+      const sIdx = Math.max(0, sBucket.indexOf(`s:${edge.id}`));
+      const tIdx = Math.max(0, tBucket.indexOf(`t:${edge.id}`));
+
       points = buildSideAnchoredRoute(
         sourceNode,
         targetNode,
         direction,
         edge.sourceSide,
         edge.targetSide,
+        fanSharedAnchors
+          ? { index: sIdx, count: Math.max(1, sBucket.length) }
+          : { index: 0, count: 1 },
+        fanSharedAnchors
+          ? { index: tIdx, count: Math.max(1, tBucket.length) }
+          : { index: 0, count: 1 },
       );
     }
 

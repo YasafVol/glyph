@@ -56,13 +56,44 @@ const NODE_KINDS: NodeKind[] = [
   'note',
 ];
 const EDGE_KINDS: EdgeKind[] = ['default', 'dashed', 'dotted'];
-const PORT_SIDE_OPTIONS: { value: '' | PortSide; label: string }[] = [
-  { value: '', label: 'Auto' },
-  { value: 'north', label: 'Top (north)' },
-  { value: 'east', label: 'Right (east)' },
-  { value: 'south', label: 'Bottom (south)' },
-  { value: 'west', label: 'Left (west)' },
-];
+
+interface SidePickerProps {
+  title: string;
+  value?: PortSide;
+  onChange: (side: PortSide | undefined) => void;
+}
+
+const SidePicker: React.FC<SidePickerProps> = ({ title, value, onChange }) => {
+  const btn = (side: PortSide | undefined, label: string, aria: string) => (
+    <button
+      type="button"
+      className={`side-btn ${value === side ? 'is-active' : ''}`}
+      onClick={() => onChange(side)}
+      title={aria}
+      aria-label={`${title}: ${aria}`}
+      aria-pressed={value === side}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <div className="side-picker">
+      <span className="side-picker-title">{title}</span>
+      <div className="side-grid">
+        <span />
+        {btn('north', '↑', 'Top (north)')}
+        <span />
+        {btn('west', '←', 'Left (west)')}
+        {btn(undefined, 'Auto', 'Auto')}
+        {btn('east', '→', 'Right (east)')}
+        <span />
+        {btn('south', '↓', 'Bottom (south)')}
+        <span />
+      </div>
+    </div>
+  );
+};
 
 export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   activeTab,
@@ -450,57 +481,39 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
           </div>
 
           <div className="field-row">
-            <label className="field">
-              <span>Exit Side</span>
-              <select
-                value={selectedEdge.sourceSide ?? ''}
-                onChange={(e) => {
-                  const side = e.target.value as '' | PortSide;
-                  onUpdateDocument((prev) => ({
-                    ...prev,
-                    edges: prev.edges.map((edge) => {
-                      if (edge.id !== selectedEdge.id) return edge;
-                      const next = { ...edge };
-                      if (side) next.sourceSide = side;
-                      else delete next.sourceSide;
-                      return next;
-                    }),
-                  }));
-                }}
-              >
-                {PORT_SIDE_OPTIONS.map((opt) => (
-                  <option key={opt.value || 'auto'} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SidePicker
+              title="Exit Side"
+              value={selectedEdge.sourceSide}
+              onChange={(side) => {
+                onUpdateDocument((prev) => ({
+                  ...prev,
+                  edges: prev.edges.map((edge) => {
+                    if (edge.id !== selectedEdge.id) return edge;
+                    const next = { ...edge };
+                    if (side) next.sourceSide = side;
+                    else delete next.sourceSide;
+                    return next;
+                  }),
+                }));
+              }}
+            />
 
-            <label className="field">
-              <span>Entry Side</span>
-              <select
-                value={selectedEdge.targetSide ?? ''}
-                onChange={(e) => {
-                  const side = e.target.value as '' | PortSide;
-                  onUpdateDocument((prev) => ({
-                    ...prev,
-                    edges: prev.edges.map((edge) => {
-                      if (edge.id !== selectedEdge.id) return edge;
-                      const next = { ...edge };
-                      if (side) next.targetSide = side;
-                      else delete next.targetSide;
-                      return next;
-                    }),
-                  }));
-                }}
-              >
-                {PORT_SIDE_OPTIONS.map((opt) => (
-                  <option key={opt.value || 'auto'} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SidePicker
+              title="Entry Side"
+              value={selectedEdge.targetSide}
+              onChange={(side) => {
+                onUpdateDocument((prev) => ({
+                  ...prev,
+                  edges: prev.edges.map((edge) => {
+                    if (edge.id !== selectedEdge.id) return edge;
+                    const next = { ...edge };
+                    if (side) next.targetSide = side;
+                    else delete next.targetSide;
+                    return next;
+                  }),
+                }));
+              }}
+            />
           </div>
 
           <label className="field">

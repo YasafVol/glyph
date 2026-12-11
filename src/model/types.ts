@@ -143,3 +143,10 @@ export type Selection =
   | { kind: 'node'; id: string }
   | { kind: 'edge'; id: string }
   | { kind: 'group'; id: string };
+
+export interface EditorSettings {
+  showRulers: boolean;
+  showMinimap: boolean;
+  fanSharedAnchors: boolean;
+  edgeEndpointDrag: boolean;
+}

@@ -86,8 +86,14 @@ describe('ELK layout & SVG export', () => {
     expect(pinned).toBeDefined();
     expect(pinned?.pinned).toBe(true);
     expect(pinned?.x).toBe(420);
-    // Canonical position.y = -40 maps to SVG y = +40 (Cartesian Y-up)
-    expect(pinned?.y).toBe(40);
+    // Canonical position.y = +280 maps to SVG y = -280 (Quadrant I Cartesian Y-up)
+    expect(pinned?.y).toBe(-280);
+
+    // Every unpinned auto-laid-out node also sits in Quadrant I (+X, +Y => svgY <= 0)
+    for (const n of layout.nodes) {
+      expect(n.x).toBeGreaterThanOrEqual(0);
+      expect(-n.y).toBeGreaterThanOrEqual(0);
+    }
 
     const svg = buildStandaloneSvg(doc, layout);
     expect(svg).toContain('<svg ');
@@ -139,5 +145,31 @@ describe('ELK layout & SVG export', () => {
     expect(
       invalid.diagnostics.some((d) => d.path === '$.edges[0].sourceSide'),
     ).toBe(true);
+  });
+
+  it('fans multiple edges sharing the same node side when fanSharedAnchors is enabled', async () => {
+    const doc: GlyphDocument = {
+      version: '0.1',
+      title: 'Shared Anchor Fanning',
+      nodes: [
+        { id: 'a', label: 'A', pinned: true, position: { x: 40, y: 240 } },
+        { id: 'b', label: 'B', pinned: true, position: { x: 260, y: 240 } },
+        { id: 'c', label: 'Target', pinned: true, position: { x: 150, y: 80 } },
+      ],
+      edges: [
+        { id: 'e1', source: 'a', target: 'c', sourceSide: 'south', targetSide: 'north' },
+        { id: 'e2', source: 'b', target: 'c', sourceSide: 'south', targetSide: 'north' },
+      ],
+    };
+
+    const fanned = await layoutDocument(doc, { fanSharedAnchors: true });
+    const end1 = fanned.edges[0].points[fanned.edges[0].points.length - 1];
+    const end2 = fanned.edges[1].points[fanned.edges[1].points.length - 1];
+    expect(end1.x).not.toBe(end2.x);
+
+    const unfanned = await layoutDocument(doc, { fanSharedAnchors: false });
+    const uEnd1 = unfanned.edges[0].points[unfanned.edges[0].points.length - 1];
+    const uEnd2 = unfanned.edges[1].points[unfanned.edges[1].points.length - 1];
+    expect(uEnd1.x).toBe(uEnd2.x);
   });
 });

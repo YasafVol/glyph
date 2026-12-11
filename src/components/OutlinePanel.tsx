@@ -1,17 +1,24 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  ArrowDownUp,
+  ArrowLeftRight,
   ArrowRight,
   Box,
   FileCode2,
   Folder,
   Pin,
   Plus,
+  Settings,
+  X,
 } from 'lucide-react';
-import type { GlyphDocument, Selection } from '../model/types';
+import type { EditorSettings, GlyphDocument, Selection } from '../model/types';
 
 interface OutlinePanelProps {
   doc: GlyphDocument;
   selection: Selection;
+  settings: EditorSettings;
+  onUpdateSettings: (patch: Partial<EditorSettings>) => void;
+  onToggleOrientation: () => void;
   onSelect: (selection: Selection) => void;
   onAddNode: () => void;
   onAddEdge: () => void;
@@ -21,12 +28,18 @@ interface OutlinePanelProps {
 export const OutlinePanel: React.FC<OutlinePanelProps> = ({
   doc,
   selection,
+  settings,
+  onUpdateSettings,
+  onToggleOrientation,
   onSelect,
   onAddNode,
   onAddEdge,
   onAddGroup,
 }) => {
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const groups = doc.groups ?? [];
+  const currentDir = doc.layout?.direction ?? 'TB';
+  const isHorizontal = currentDir === 'LR' || currentDir === 'RL';
 
   return (
     <aside className="pane pane-left">
@@ -44,7 +57,7 @@ export const OutlinePanel: React.FC<OutlinePanelProps> = ({
           <div className="outline-doc-meta">
             <span className="outline-doc-title">{doc.title}</span>
             <span className="outline-doc-sub">
-              {doc.type ?? 'flowchart'} · {doc.layout?.direction ?? 'TB'}
+              {doc.type ?? 'flowchart'} · {currentDir}
             </span>
           </div>
         </button>
@@ -175,6 +188,102 @@ export const OutlinePanel: React.FC<OutlinePanelProps> = ({
             )}
           </ul>
         </div>
+      </div>
+
+      {/* Bottom Settings cogwheel bar */}
+      <div className="pane-footer">
+        {settingsOpen && (
+          <div className="settings-popover" role="region" aria-label="Editor Settings">
+            <div className="settings-header">
+              <span>Canvas Settings</span>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setSettingsOpen(false)}
+                aria-label="Close settings"
+              >
+                <X size={13} />
+              </button>
+            </div>
+
+            <div className="settings-list">
+              <div className="settings-row">
+                <span>Canvas orientation</span>
+                <button
+                  type="button"
+                  className="mini-btn settings-orient-btn"
+                  onClick={onToggleOrientation}
+                >
+                  {isHorizontal ? (
+                    <>
+                      <ArrowLeftRight size={12} />
+                      LR
+                    </>
+                  ) : (
+                    <>
+                      <ArrowDownUp size={12} />
+                      TB
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <label className="settings-toggle">
+                <span>XY Rulers &amp; Coordinates</span>
+                <input
+                  type="checkbox"
+                  checked={settings.showRulers}
+                  onChange={(e) =>
+                    onUpdateSettings({ showRulers: e.target.checked })
+                  }
+                />
+              </label>
+
+              <label className="settings-toggle">
+                <span>Minimap</span>
+                <input
+                  type="checkbox"
+                  checked={settings.showMinimap}
+                  onChange={(e) =>
+                    onUpdateSettings({ showMinimap: e.target.checked })
+                  }
+                />
+              </label>
+
+              <label className="settings-toggle">
+                <span>Fan Shared Edge Anchors</span>
+                <input
+                  type="checkbox"
+                  checked={settings.fanSharedAnchors}
+                  onChange={(e) =>
+                    onUpdateSettings({ fanSharedAnchors: e.target.checked })
+                  }
+                />
+              </label>
+
+              <label className="settings-toggle">
+                <span>Drag Edge Endpoints</span>
+                <input
+                  type="checkbox"
+                  checked={settings.edgeEndpointDrag}
+                  onChange={(e) =>
+                    onUpdateSettings({ edgeEndpointDrag: e.target.checked })
+                  }
+                />
+              </label>
+            </div>
+          </div>
+        )}
+
+        <button
+          type="button"
+          className={`settings-trigger ${settingsOpen ? 'is-active' : ''}`}
+          onClick={() => setSettingsOpen((o) => !o)}
+          aria-expanded={settingsOpen}
+        >
+          <Settings size={14} />
+          <span>Settings</span>
+        </button>
       </div>
     </aside>
   );

@@ -47,7 +47,7 @@
       "label": "Max 8 turns",
       "kind": "note",
       "pinned": true,
-      "position": { "x": 420, "y": -40 }
+      "position": { "x": 420, "y": 280 }
     }
   ],
   "edges": [

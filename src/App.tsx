@@ -19,10 +19,12 @@ import { layoutDocument } from './layout/elkLayout';
 import { createStarterDocument, EXAMPLE_PRESETS } from './model/examples';
 import type {
   Diagnostic,
+  EditorSettings,
   GlyphDocument,
   LayoutDirection,
   LayoutResult,
   Point,
+  PortSide,
   Selection,
 } from './model/types';
 import {
@@ -34,6 +36,27 @@ import {
 import { buildStandaloneSvg } from './render/svgExport';
 
 const STORAGE_KEY = 'glyph:canonical-document:v0.1';
+const SETTINGS_KEY = 'glyph:editor-settings:v0.1';
+
+const DEFAULT_SETTINGS: EditorSettings = {
+  showRulers: true,
+  showMinimap: true,
+  fanSharedAnchors: true,
+  edgeEndpointDrag: true,
+};
+
+function loadInitialSettings(): EditorSettings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<EditorSettings>;
+      return { ...DEFAULT_SETTINGS, ...parsed };
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return DEFAULT_SETTINGS;
+}
 
 function loadInitialDocument(): GlyphDocument {
   try {
@@ -79,6 +102,9 @@ export const App: React.FC = () => {
   const [selection, setSelection] = useState<Selection>({ kind: 'document' });
   const [rightTab, setRightTab] = useState<RightTab>('inspector');
   const [fitSignal, setFitSignal] = useState(0);
+  const [settings, setSettings] = useState<EditorSettings>(() =>
+    loadInitialSettings(),
+  );
   const [pendingDirection, setPendingDirection] =
     useState<LayoutDirection | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -99,12 +125,21 @@ export const App: React.FC = () => {
     }
   }, [doc]);
 
-  // Run deterministic ELK layout whenever the valid canonical document changes
+  // Persist editor settings
+  useEffect(() => {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [settings]);
+
+  // Run deterministic ELK layout whenever the valid canonical document or anchor settings change
   useEffect(() => {
     const version = ++layoutVersionRef.current;
     let cancelled = false;
 
-    layoutDocument(doc)
+    layoutDocument(doc, { fanSharedAnchors: settings.fanSharedAnchors })
       .then((res) => {
         if (!cancelled && version === layoutVersionRef.current) {
           setLayout(res);
@@ -127,7 +162,7 @@ export const App: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [doc]);
+  }, [doc, settings.fanSharedAnchors]);
 
   // Fit canvas once first layout arrives
   const initialFitDoneRef = useRef(false);
@@ -261,6 +296,25 @@ export const App: React.FC = () => {
     },
     [handleUpdateDocument],
   );
+
+  const handleSetEdgeSide = useCallback(
+    (edgeId: string, end: 'source' | 'target', side: PortSide) => {
+      handleUpdateDocument((prev) => ({
+        ...prev,
+        edges: prev.edges.map((e) => {
+          if (e.id !== edgeId) return e;
+          return end === 'source'
+            ? { ...e, sourceSide: side }
+            : { ...e, targetSide: side };
+        }),
+      }));
+    },
+    [handleUpdateDocument],
+  );
+
+  const handleUpdateSettings = useCallback((patch: Partial<EditorSettings>) => {
+    setSettings((prev) => ({ ...prev, ...patch }));
+  }, []);
 
   const handleResetLayout = useCallback(() => {
     handleUpdateDocument((prev) => ({
@@ -489,6 +543,9 @@ export const App: React.FC = () => {
         <OutlinePanel
           doc={doc}
           selection={selection}
+          settings={settings}
+          onUpdateSettings={handleUpdateSettings}
+          onToggleOrientation={handleToggleOrientation}
           onSelect={(sel) => {
             setSelection(sel);
             if (rightTab === 'diagnostics') setRightTab('inspector');
@@ -502,12 +559,14 @@ export const App: React.FC = () => {
           <DiagramCanvas
             layout={layout}
             selection={selection}
+            settings={settings}
             hasValidationErrors={errorCount > 0}
             fitSignal={fitSignal}
             onSelect={(sel) => {
               setSelection(sel);
             }}
             onPinNode={handlePinNode}
+            onSetEdgeSide={handleSetEdgeSide}
             onResetLayout={handleResetLayout}
           />
         </section>
