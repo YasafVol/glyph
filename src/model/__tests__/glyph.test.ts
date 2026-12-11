@@ -1,0 +1,142 @@
+import { describe, expect, it } from 'vitest';
+import { layoutDocument } from '../../layout/elkLayout';
+import { buildStandaloneSvg } from '../../render/svgExport';
+import { EXAMPLE_PRESETS } from '../examples';
+import type { GlyphDocument } from '../types';
+import {
+  parseAndValidateJson,
+  serializeDocument,
+  validateDocumentObject,
+} from '../validator';
+
+describe('Glyph validator', () => {
+  it('validates all shipped example presets with zero errors', () => {
+    for (const preset of EXAMPLE_PRESETS) {
+      const result = validateDocumentObject(preset.document);
+      expect(result.ok).toBe(true);
+      expect(
+        result.diagnostics.filter((d) => d.severity === 'error'),
+      ).toHaveLength(0);
+    }
+  });
+
+  it('returns actionable syntax diagnostics for invalid JSON without throwing', () => {
+    const result = parseAndValidateJson('{"version": "0.1", "title": ');
+    expect(result.ok).toBe(false);
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].severity).toBe('error');
+    expect(result.diagnostics[0].message).toContain('JSON syntax error');
+  });
+
+  it('catches duplicate IDs, dangling edge references, unknown groups, and missing pinned position', () => {
+    const broken = {
+      version: '0.1',
+      title: 'Broken',
+      nodes: [
+        { id: 'a', label: 'A', pinned: true },
+        { id: 'a', label: 'Duplicate A', group: 'missing_group' },
+      ],
+      edges: [
+        { id: 'e1', source: 'a', target: 'nonexistent' },
+        { id: 'e1', source: 'a', target: 'a' },
+      ],
+    };
+
+    const result = validateDocumentObject(broken);
+    expect(result.ok).toBe(false);
+    const messages = result.diagnostics.map((d) => `${d.path}: ${d.message}`);
+    expect(messages.some((m) => m.includes('Pinned node must define'))).toBe(true);
+    expect(messages.some((m) => m.includes('Duplicate node id "a"'))).toBe(true);
+    expect(messages.some((m) => m.includes('unknown group "missing_group"'))).toBe(
+      true,
+    );
+    expect(messages.some((m) => m.includes('does not match any node id'))).toBe(
+      true,
+    );
+    expect(messages.some((m) => m.includes('Duplicate edge id "e1"'))).toBe(true);
+  });
+
+  it('preserves canonical document losslessly across serialize and parse', () => {
+    const original = EXAMPLE_PRESETS[1].document;
+    const raw = serializeDocument(original);
+    const reparsed = parseAndValidateJson(raw);
+    expect(reparsed.ok).toBe(true);
+    if (reparsed.ok) {
+      expect(reparsed.document).toEqual(original);
+    }
+  });
+});
+
+describe('ELK layout & SVG export', () => {
+  it('produces deterministic layout across repeated runs', async () => {
+    const doc = EXAMPLE_PRESETS[0].document;
+    const run1 = await layoutDocument(doc);
+    const run2 = await layoutDocument(doc);
+    expect(run1.nodes.map((n) => [n.id, n.x, n.y])).toEqual(
+      run2.nodes.map((n) => [n.id, n.x, n.y]),
+    );
+    expect(run1.edges).toHaveLength(doc.edges.length);
+  });
+
+  it('honors exact pinned coordinates and renders standalone SVG', async () => {
+    const doc: GlyphDocument = EXAMPLE_PRESETS[1].document;
+    const layout = await layoutDocument(doc);
+
+    const pinned = layout.nodes.find((n) => n.id === 'guardrail_note');
+    expect(pinned).toBeDefined();
+    expect(pinned?.pinned).toBe(true);
+    expect(pinned?.x).toBe(420);
+    expect(pinned?.y).toBe(40);
+
+    const svg = buildStandaloneSvg(doc, layout);
+    expect(svg).toContain('<svg ');
+    expect(svg).toContain('data-node-id="guardrail_note"');
+    expect(svg).toContain('AI Agent Execution Loop');
+  });
+
+  it('validates and routes explicit edge sourceSide and targetSide anchors', async () => {
+    const doc: GlyphDocument = {
+      version: '0.1',
+      title: 'Side Anchors Test',
+      nodes: [
+        { id: 'a', label: 'Node A', pinned: true, position: { x: 100, y: 100 } },
+        { id: 'b', label: 'Node B', pinned: true, position: { x: 340, y: 240 } },
+      ],
+      edges: [
+        {
+          id: 'e1',
+          source: 'a',
+          target: 'b',
+          sourceSide: 'east',
+          targetSide: 'north',
+        },
+      ],
+    };
+
+    const valid = validateDocumentObject(doc);
+    expect(valid.ok).toBe(true);
+
+    const layout = await layoutDocument(doc);
+    const nodeA = layout.nodes.find((n) => n.id === 'a')!;
+    const nodeB = layout.nodes.find((n) => n.id === 'b')!;
+    const edge = layout.edges[0];
+
+    expect(edge.points[0]).toEqual({
+      x: Math.round(nodeA.x + nodeA.width),
+      y: Math.round(nodeA.y + nodeA.height / 2),
+    });
+    expect(edge.points[edge.points.length - 1]).toEqual({
+      x: Math.round(nodeB.x + nodeB.width / 2),
+      y: Math.round(nodeB.y),
+    });
+
+    const invalid = validateDocumentObject({
+      ...doc,
+      edges: [{ id: 'e1', source: 'a', target: 'b', sourceSide: 'diagonal' }],
+    });
+    expect(invalid.ok).toBe(false);
+    expect(
+      invalid.diagnostics.some((d) => d.path === '$.edges[0].sourceSide'),
+    ).toBe(true);
+  });
+});

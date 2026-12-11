@@ -1,0 +1,59 @@
+{
+  "version": "0.1",
+  "id": "pr_review_flow",
+  "title": "Pull Request Review Flow",
+  "type": "flowchart",
+  "layout": {
+    "algorithm": "layered",
+    "direction": "TB",
+    "nodeSpacing": 40,
+    "rankSpacing": 60
+  },
+  "nodes": [
+    {
+      "id": "open_pr",
+      "label": "Open PR",
+      "kind": "start"
+    },
+    {
+      "id": "ci_checks",
+      "label": "Run CI Checks",
+      "kind": "process"
+    },
+    {
+      "id": "ci_pass",
+      "label": "Checks Pass?",
+      "kind": "decision"
+    },
+    {
+      "id": "fix_branch",
+      "label": "Push Fixes",
+      "kind": "process"
+    },
+    {
+      "id": "code_review",
+      "label": "Peer Review",
+      "kind": "process"
+    },
+    {
+      "id": "approved",
+      "label": "Approved?",
+      "kind": "decision"
+    },
+    {
+      "id": "merge_pr",
+      "label": "Merge to Main",
+      "kind": "end"
+    }
+  ],
+  "edges": [
+    { "id": "e1", "source": "open_pr", "target": "ci_checks" },
+    { "id": "e2", "source": "ci_checks", "target": "ci_pass" },
+    { "id": "e3", "source": "ci_pass", "target": "fix_branch", "label": "No" },
+    { "id": "e4", "source": "fix_branch", "target": "ci_checks", "label": "Retry", "kind": "dashed" },
+    { "id": "e5", "source": "ci_pass", "target": "code_review", "label": "Yes" },
+    { "id": "e6", "source": "code_review", "target": "approved" },
+    { "id": "e7", "source": "approved", "target": "fix_branch", "label": "Changes requested" },
+    { "id": "e8", "source": "approved", "target": "merge_pr", "label": "Yes" }
+  ]
+}

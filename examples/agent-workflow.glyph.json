@@ -1,0 +1,60 @@
+{
+  "version": "0.1",
+  "id": "agent_eval_loop",
+  "title": "AI Agent Execution Loop",
+  "type": "agent-workflow",
+  "layout": {
+    "algorithm": "layered",
+    "direction": "LR",
+    "nodeSpacing": 44,
+    "rankSpacing": 68
+  },
+  "groups": [
+    { "id": "agent_core", "label": "Agent Runtime" }
+  ],
+  "nodes": [
+    {
+      "id": "user_prompt",
+      "label": "User Request",
+      "kind": "io"
+    },
+    {
+      "id": "planner",
+      "label": "Plan Step",
+      "kind": "process",
+      "group": "agent_core",
+      "description": "Selects next tool call or final answer."
+    },
+    {
+      "id": "tool_runner",
+      "label": "Execute Tool",
+      "kind": "process",
+      "group": "agent_core"
+    },
+    {
+      "id": "verifier",
+      "label": "Goal Met?",
+      "kind": "decision",
+      "group": "agent_core"
+    },
+    {
+      "id": "final_reply",
+      "label": "Return Result",
+      "kind": "end"
+    },
+    {
+      "id": "guardrail_note",
+      "label": "Max 8 turns",
+      "kind": "note",
+      "pinned": true,
+      "position": { "x": 420, "y": 40 }
+    }
+  ],
+  "edges": [
+    { "id": "e_in", "source": "user_prompt", "target": "planner" },
+    { "id": "e_call", "source": "planner", "target": "tool_runner", "label": "tool_call" },
+    { "id": "e_obs", "source": "tool_runner", "target": "verifier", "label": "observation" },
+    { "id": "e_loop", "source": "verifier", "target": "planner", "label": "No", "kind": "dashed" },
+    { "id": "e_done", "source": "verifier", "target": "final_reply", "label": "Yes" }
+  ]
+}

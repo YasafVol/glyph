@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://glyph.local/schema/glyph.v0.schema.json",
+  "title": "Glyph Diagram Document (v0.1)",
+  "description": "Canonical, versioned JSON graph AST for Glyph. Auto-layout coordinates are ephemeral; only user-pinned positions are persisted.",
+  "type": "object",
+  "required": ["version", "title", "nodes", "edges"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "0.1",
+      "description": "Schema version for forward-compatible migrations."
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$",
+      "description": "Optional stable document identifier."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable diagram title."
+    },
+    "type": {
+      "type": "string",
+      "enum": ["flowchart", "state-machine", "architecture", "agent-workflow"],
+      "default": "flowchart",
+      "description": "Diagram kind; enables type-specific validation rules."
+    },
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "type": "string",
+          "enum": ["layered"],
+          "default": "layered"
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["TB", "LR", "BT", "RL"],
+          "default": "TB"
+        },
+        "nodeSpacing": {
+          "type": "number",
+          "minimum": 8,
+          "default": 40
+        },
+        "rankSpacing": {
+          "type": "number",
+          "minimum": 16,
+          "default": 60
+        }
+      }
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "preset": {
+          "type": "string",
+          "enum": ["default", "minimal", "high-contrast"],
+          "default": "default"
+        },
+        "accent": {
+          "type": "string"
+        }
+      }
+    },
+    "groups": {
+      "type": "array",
+      "description": "Optional logical containers (subgraphs).",
+      "items": {
+        "$ref": "#/$defs/group"
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/node"
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/edge"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+    },
+    "point": {
+      "type": "object",
+      "required": ["x", "y"],
+      "additionalProperties": false,
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      }
+    },
+    "port": {
+      "type": "object",
+      "required": ["id"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "label": { "type": "string" },
+        "side": {
+          "type": "string",
+          "enum": ["north", "south", "east", "west"]
+        }
+      }
+    },
+    "group": {
+      "type": "object",
+      "required": ["id", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "label": { "type": "string", "minLength": 1 }
+      }
+    },
+    "node": {
+      "type": "object",
+      "required": ["id", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "label": { "type": "string", "minLength": 1 },
+        "kind": {
+          "type": "string",
+          "enum": ["process", "start", "end", "decision", "io", "note"],
+          "default": "process"
+        },
+        "description": { "type": "string" },
+        "group": { "$ref": "#/$defs/id" },
+        "ports": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/port" }
+        },
+        "pinned": {
+          "type": "boolean",
+          "default": false,
+          "description": "V0.1: when true, auto-layout preserves `position`."
+        },
+        "position": {
+          "$ref": "#/$defs/point",
+          "description": "V0.1: persisted only for pinned nodes."
+        },
+        "style": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "fill": { "type": "string" },
+            "stroke": { "type": "string" },
+            "textColor": { "type": "string" }
+          }
+        }
+      },
+      "if": {
+        "properties": { "pinned": { "const": true } },
+        "required": ["pinned"]
+      },
+      "then": {
+        "required": ["position"]
+      }
+    },
+    "edge": {
+      "type": "object",
+      "required": ["id", "source", "target"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "source": { "$ref": "#/$defs/id" },
+        "target": { "$ref": "#/$defs/id" },
+        "sourcePort": { "$ref": "#/$defs/id" },
+        "targetPort": { "$ref": "#/$defs/id" },
+        "sourceSide": {
+          "type": "string",
+          "enum": ["north", "south", "east", "west"],
+          "description": "Optional explicit side on the source node where this edge exits."
+        },
+        "targetSide": {
+          "type": "string",
+          "enum": ["north", "south", "east", "west"],
+          "description": "Optional explicit side on the target node where this edge enters."
+        },
+        "label": { "type": "string" },
+        "kind": {
+          "type": "string",
+          "enum": ["default", "dashed", "dotted"],
+          "default": "default"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,479 @@
+import ELK, { type ElkExtendedEdge, type ElkNode } from 'elkjs/lib/elk.bundled.js';
+import type {
+  GlyphDocument,
+  GlyphNode,
+  LayoutDirection,
+  LayoutResult,
+  Point,
+  PortSide,
+  PositionedGroup,
+  PositionedNode,
+  RoutedEdge,
+} from '../model/types';
+
+const elk = new ELK();
+
+const DIRECTION_MAP: Record<LayoutDirection, string> = {
+  TB: 'DOWN',
+  LR: 'RIGHT',
+  BT: 'UP',
+  RL: 'LEFT',
+};
+
+export function measureNode(node: GlyphNode): { width: number; height: number } {
+  const labelLen = Math.max(node.label.trim().length, 4);
+  const charWidth = 7.6;
+  const kind = node.kind ?? 'process';
+
+  if (kind === 'decision') {
+    const width = Math.min(260, Math.max(136, Math.round(labelLen * charWidth + 56)));
+    const height = 74;
+    return { width, height };
+  }
+  if (kind === 'start' || kind === 'end') {
+    const width = Math.min(240, Math.max(118, Math.round(labelLen * charWidth + 44)));
+    return { width, height: 46 };
+  }
+  if (kind === 'note') {
+    const width = Math.min(240, Math.max(120, Math.round(labelLen * charWidth + 36)));
+    return { width, height: 48 };
+  }
+  const width = Math.min(260, Math.max(136, Math.round(labelLen * charWidth + 44)));
+  const height = 52;
+  return { width, height };
+}
+
+function getSideAnchor(node: PositionedNode, side: PortSide): Point {
+  const cx = node.x + node.width / 2;
+  const cy = node.y + node.height / 2;
+  switch (side) {
+    case 'north':
+      return { x: cx, y: node.y };
+    case 'south':
+      return { x: cx, y: node.y + node.height };
+    case 'west':
+      return { x: node.x, y: cy };
+    case 'east':
+      return { x: node.x + node.width, y: cy };
+  }
+}
+
+function getSideNormal(side: PortSide): Point {
+  switch (side) {
+    case 'north':
+      return { x: 0, y: -1 };
+    case 'south':
+      return { x: 0, y: 1 };
+    case 'west':
+      return { x: -1, y: 0 };
+    case 'east':
+      return { x: 1, y: 0 };
+  }
+}
+
+function inferSides(
+  from: PositionedNode,
+  to: PositionedNode,
+  direction: LayoutDirection,
+): { sourceSide: PortSide; targetSide: PortSide } {
+  const fc = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+  const tc = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
+  const dx = tc.x - fc.x;
+  const dy = tc.y - fc.y;
+
+  const isHorizontalPref = direction === 'LR' || direction === 'RL';
+  const useHorizontal = isHorizontalPref
+    ? Math.abs(dx) >= Math.abs(dy) * 0.5
+    : Math.abs(dx) > Math.abs(dy) * 1.4;
+
+  if (useHorizontal) {
+    return dx >= 0
+      ? { sourceSide: 'east', targetSide: 'west' }
+      : { sourceSide: 'west', targetSide: 'east' };
+  }
+  return dy >= 0
+    ? { sourceSide: 'south', targetSide: 'north' }
+    : { sourceSide: 'north', targetSide: 'south' };
+}
+
+function simplifyOrthogonal(points: Point[]): Point[] {
+  const cleaned: Point[] = [];
+  for (const p of points) {
+    const rounded = { x: Math.round(p.x), y: Math.round(p.y) };
+    const prev = cleaned[cleaned.length - 1];
+    if (!prev || prev.x !== rounded.x || prev.y !== rounded.y) {
+      cleaned.push(rounded);
+    }
+  }
+  const result: Point[] = [];
+  for (let i = 0; i < cleaned.length; i += 1) {
+    if (i === 0 || i === cleaned.length - 1) {
+      result.push(cleaned[i]);
+      continue;
+    }
+    const a = result[result.length - 1];
+    const b = cleaned[i];
+    const c = cleaned[i + 1];
+    const collinearX = a.x === b.x && b.x === c.x;
+    const collinearY = a.y === b.y && b.y === c.y;
+    if (!collinearX && !collinearY) {
+      result.push(b);
+    }
+  }
+  return result;
+}
+
+function buildSideAnchoredRoute(
+  from: PositionedNode,
+  to: PositionedNode,
+  direction: LayoutDirection,
+  explicitSourceSide?: PortSide,
+  explicitTargetSide?: PortSide,
+): Point[] {
+  const inferred = inferSides(from, to, direction);
+  const sourceSide = explicitSourceSide ?? inferred.sourceSide;
+  const targetSide = explicitTargetSide ?? inferred.targetSide;
+
+  if (from.id === to.id) {
+    const start = getSideAnchor(from, sourceSide);
+    const n1 = getSideNormal(sourceSide);
+    const end = getSideAnchor(to, targetSide === sourceSide ? 'south' : targetSide);
+    const n2 = getSideNormal(targetSide === sourceSide ? 'south' : targetSide);
+    const stub = 28;
+    const p1 = { x: start.x + n1.x * stub, y: start.y + n1.y * stub };
+    const p2 = { x: end.x + n2.x * stub, y: end.y + n2.y * stub };
+    return simplifyOrthogonal([start, p1, { x: p1.x, y: p2.y }, p2, end]);
+  }
+
+  const start = getSideAnchor(from, sourceSide);
+  const end = getSideAnchor(to, targetSide);
+  const nStart = getSideNormal(sourceSide);
+  const nEnd = getSideNormal(targetSide);
+
+  const stub = 20;
+  const s1 = { x: start.x + nStart.x * stub, y: start.y + nStart.y * stub };
+  const e1 = { x: end.x + nEnd.x * stub, y: end.y + nEnd.y * stub };
+
+  const startHoriz = sourceSide === 'east' || sourceSide === 'west';
+  const endHoriz = targetSide === 'east' || targetSide === 'west';
+
+  if (startHoriz && endHoriz) {
+    const facingEachOther =
+      (sourceSide === 'east' && targetSide === 'west' && s1.x <= e1.x) ||
+      (sourceSide === 'west' && targetSide === 'east' && s1.x >= e1.x);
+    if (facingEachOther) {
+      const midX = (s1.x + e1.x) / 2;
+      return simplifyOrthogonal([
+        start,
+        s1,
+        { x: midX, y: s1.y },
+        { x: midX, y: e1.y },
+        e1,
+        end,
+      ]);
+    }
+    const detourY =
+      Math.min(from.y, to.y) - 24;
+    return simplifyOrthogonal([
+      start,
+      s1,
+      { x: s1.x, y: detourY },
+      { x: e1.x, y: detourY },
+      e1,
+      end,
+    ]);
+  }
+
+  if (!startHoriz && !endHoriz) {
+    const facingEachOther =
+      (sourceSide === 'south' && targetSide === 'north' && s1.y <= e1.y) ||
+      (sourceSide === 'north' && targetSide === 'south' && s1.y >= e1.y);
+    if (facingEachOther) {
+      const midY = (s1.y + e1.y) / 2;
+      return simplifyOrthogonal([
+        start,
+        s1,
+        { x: s1.x, y: midY },
+        { x: e1.x, y: midY },
+        e1,
+        end,
+      ]);
+    }
+    const detourX = Math.max(from.x + from.width, to.x + to.width) + 28;
+    return simplifyOrthogonal([
+      start,
+      s1,
+      { x: detourX, y: s1.y },
+      { x: detourX, y: e1.y },
+      e1,
+      end,
+    ]);
+  }
+
+  // Orthogonal L-turn (one horizontal, one vertical)
+  if (startHoriz && !endHoriz) {
+    return simplifyOrthogonal([start, s1, { x: e1.x, y: s1.y }, e1, end]);
+  }
+  return simplifyOrthogonal([start, s1, { x: s1.x, y: e1.y }, e1, end]);
+}
+
+function computePolylineMidpoint(points: Point[]): Point | undefined {
+  if (points.length === 0) return undefined;
+  if (points.length === 1) return points[0];
+
+  let total = 0;
+  const segLengths: number[] = [];
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const len = Math.hypot(
+      points[i + 1].x - points[i].x,
+      points[i + 1].y - points[i].y,
+    );
+    segLengths.push(len);
+    total += len;
+  }
+
+  if (total === 0) return points[0];
+  let target = total / 2;
+  for (let i = 0; i < segLengths.length; i += 1) {
+    if (target <= segLengths[i]) {
+      const t = segLengths[i] === 0 ? 0 : target / segLengths[i];
+      return {
+        x: points[i].x + (points[i + 1].x - points[i].x) * t,
+        y: points[i].y + (points[i + 1].y - points[i].y) * t,
+      };
+    }
+    target -= segLengths[i];
+  }
+  return points[Math.floor(points.length / 2)];
+}
+
+export async function layoutDocument(doc: GlyphDocument): Promise<LayoutResult> {
+  const direction: LayoutDirection = doc.layout?.direction ?? 'TB';
+  const nodeSpacing = doc.layout?.nodeSpacing ?? 40;
+  const rankSpacing = doc.layout?.rankSpacing ?? 60;
+
+  const nodeMap = new Map<string, GlyphNode>();
+  doc.nodes.forEach((n) => nodeMap.set(n.id, n));
+
+  const groupMap = new Map<string, { id: string; label: string }>();
+  (doc.groups ?? []).forEach((g) => groupMap.set(g.id, g));
+
+  const groupChildren = new Map<string, ElkNode[]>();
+  (doc.groups ?? []).forEach((g) => groupChildren.set(g.id, []));
+
+  const topLevelChildren: ElkNode[] = [];
+
+  for (const node of doc.nodes) {
+    const { width, height } = measureNode(node);
+    const elkNode: ElkNode = {
+      id: node.id,
+      width,
+      height,
+    };
+    if (node.group && groupChildren.has(node.group)) {
+      groupChildren.get(node.group)!.push(elkNode);
+    } else {
+      topLevelChildren.push(elkNode);
+    }
+  }
+
+  for (const group of doc.groups ?? []) {
+    const children = groupChildren.get(group.id) ?? [];
+    topLevelChildren.push({
+      id: `group:${group.id}`,
+      children,
+      layoutOptions: {
+        'elk.padding': '[top=36,left=20,bottom=20,right=20]',
+        'elk.spacing.nodeNode': String(nodeSpacing),
+        'elk.layered.spacing.nodeNodeBetweenLayers': String(rankSpacing),
+        'elk.direction': DIRECTION_MAP[direction],
+      },
+    });
+  }
+
+  const elkEdges: ElkExtendedEdge[] = doc.edges.map((edge) => ({
+    id: edge.id,
+    sources: [edge.source],
+    targets: [edge.target],
+    ...(edge.label
+      ? {
+          labels: [
+            {
+              text: edge.label,
+              width: Math.max(32, edge.label.length * 7 + 12),
+              height: 20,
+            },
+          ],
+        }
+      : {}),
+  }));
+
+  const graph: ElkNode = {
+    id: 'root',
+    layoutOptions: {
+      'elk.algorithm': 'layered',
+      'elk.direction': DIRECTION_MAP[direction],
+      'elk.spacing.nodeNode': String(nodeSpacing),
+      'elk.layered.spacing.nodeNodeBetweenLayers': String(rankSpacing),
+      'elk.edgeRouting': 'ORTHOGONAL',
+      'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
+      'elk.padding': '[top=36,left=36,bottom=36,right=36]',
+      'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP',
+      'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF',
+      'elk.layered.cycleBreaking.strategy': 'DEPTH_FIRST',
+    },
+    children: topLevelChildren,
+    edges: elkEdges,
+  };
+
+  const laidOut = await elk.layout(graph);
+
+  const positionedNodesMap = new Map<string, PositionedNode>();
+  const positionedGroups: PositionedGroup[] = [];
+  const containerOffsets = new Map<string, Point>();
+
+  function walk(parent: ElkNode, offsetX: number, offsetY: number) {
+    for (const child of parent.children ?? []) {
+      const absX = Math.round((child.x ?? 0) + offsetX);
+      const absY = Math.round((child.y ?? 0) + offsetY);
+
+      if (child.id.startsWith('group:')) {
+        const groupId = child.id.slice('group:'.length);
+        const group = groupMap.get(groupId);
+        containerOffsets.set(child.id, { x: absX, y: absY });
+        if (group) {
+          positionedGroups.push({
+            id: groupId,
+            group,
+            x: absX,
+            y: absY,
+            width: Math.round(child.width ?? 160),
+            height: Math.round(child.height ?? 100),
+          });
+        }
+        walk(child, absX, absY);
+      } else {
+        const node = nodeMap.get(child.id);
+        if (node) {
+          const isPinned = Boolean(node.pinned && node.position);
+          const finalX = isPinned ? Math.round(node.position!.x) : absX;
+          const finalY = isPinned ? Math.round(node.position!.y) : absY;
+          positionedNodesMap.set(node.id, {
+            id: node.id,
+            node,
+            x: finalX,
+            y: finalY,
+            width: Math.round(child.width ?? measureNode(node).width),
+            height: Math.round(child.height ?? measureNode(node).height),
+            pinned: isPinned,
+          });
+        }
+      }
+    }
+  }
+
+  walk(laidOut, 0, 0);
+
+  // If any member of a group is pinned, expand/adjust the group bounds to wrap its members
+  for (const pg of positionedGroups) {
+    const members = Array.from(positionedNodesMap.values()).filter(
+      (pn) => pn.node.group === pg.id,
+    );
+    if (members.some((m) => m.pinned) && members.length > 0) {
+      const minX = Math.min(...members.map((m) => m.x)) - 20;
+      const minY = Math.min(...members.map((m) => m.y)) - 36;
+      const maxX = Math.max(...members.map((m) => m.x + m.width)) + 20;
+      const maxY = Math.max(...members.map((m) => m.y + m.height)) + 20;
+      pg.x = Math.round(minX);
+      pg.y = Math.round(minY);
+      pg.width = Math.round(maxX - minX);
+      pg.height = Math.round(maxY - minY);
+    }
+  }
+
+  // Extract routed edges (and re-route any edge incident to a pinned node)
+  const elkEdgeMap = new Map<string, { edge: ElkExtendedEdge; offset: Point }>();
+  function collectEdges(parent: ElkNode, offsetX: number, offsetY: number) {
+    for (const edge of parent.edges ?? []) {
+      elkEdgeMap.set(edge.id, { edge, offset: { x: offsetX, y: offsetY } });
+    }
+    for (const child of parent.children ?? []) {
+      if (child.id.startsWith('group:')) {
+        const off = containerOffsets.get(child.id) ?? { x: offsetX, y: offsetY };
+        collectEdges(child, off.x, off.y);
+      }
+    }
+  }
+  collectEdges(laidOut, 0, 0);
+
+  const routedEdges: RoutedEdge[] = [];
+  for (const edge of doc.edges) {
+    const sourceNode = positionedNodesMap.get(edge.source);
+    const targetNode = positionedNodesMap.get(edge.target);
+    if (!sourceNode || !targetNode) continue;
+
+    let points: Point[] = [];
+    const hasExplicitSides = Boolean(edge.sourceSide || edge.targetSide);
+    const usesPinned = sourceNode.pinned || targetNode.pinned;
+
+    if (!usesPinned && !hasExplicitSides) {
+      const found = elkEdgeMap.get(edge.id);
+      const section = found?.edge.sections?.[0];
+      if (section) {
+        const sameGroup =
+          sourceNode.node.group &&
+          sourceNode.node.group === targetNode.node.group
+            ? containerOffsets.get(`group:${sourceNode.node.group}`)
+            : undefined;
+        const ox = sameGroup ? sameGroup.x : found!.offset.x;
+        const oy = sameGroup ? sameGroup.y : found!.offset.y;
+        points.push({ x: section.startPoint.x + ox, y: section.startPoint.y + oy });
+        for (const bp of section.bendPoints ?? []) {
+          points.push({ x: bp.x + ox, y: bp.y + oy });
+        }
+        points.push({ x: section.endPoint.x + ox, y: section.endPoint.y + oy });
+      }
+    }
+
+    if (points.length < 2) {
+      points = buildSideAnchoredRoute(
+        sourceNode,
+        targetNode,
+        direction,
+        edge.sourceSide,
+        edge.targetSide,
+      );
+    }
+
+    routedEdges.push({
+      id: edge.id,
+      edge,
+      points,
+      labelPosition: edge.label ? computePolylineMidpoint(points) : undefined,
+    });
+  }
+
+  const nodes = doc.nodes
+    .map((n) => positionedNodesMap.get(n.id))
+    .filter((n): n is PositionedNode => Boolean(n));
+
+  // Compute overall bounding box
+  let maxX = laidOut.width ?? 600;
+  let maxY = laidOut.height ?? 400;
+  for (const n of nodes) {
+    maxX = Math.max(maxX, n.x + n.width + 48);
+    maxY = Math.max(maxY, n.y + n.height + 48);
+  }
+  for (const g of positionedGroups) {
+    maxX = Math.max(maxX, g.x + g.width + 48);
+    maxY = Math.max(maxY, g.y + g.height + 48);
+  }
+
+  return {
+    width: Math.max(400, Math.round(maxX)),
+    height: Math.max(300, Math.round(maxY)),
+    nodes,
+    edges: routedEdges,
+    groups: positionedGroups,
+  };
+}
