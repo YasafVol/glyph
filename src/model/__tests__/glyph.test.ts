@@ -86,6 +86,7 @@ describe('ELK layout & SVG export', () => {
     expect(pinned).toBeDefined();
     expect(pinned?.pinned).toBe(true);
     expect(pinned?.x).toBe(420);
+    // Canonical position.y = -40 maps to SVG y = +40 (Cartesian Y-up)
     expect(pinned?.y).toBe(40);
 
     const svg = buildStandaloneSvg(doc, layout);

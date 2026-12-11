@@ -184,7 +184,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     if (containerRef.current) {
       const rect = containerRef.current.getBoundingClientRect();
       const wx = Math.round((e.clientX - rect.left - view.x) / view.scale);
-      const wy = Math.round((e.clientY - rect.top - view.y) / view.scale);
+      const wy = Math.round(-((e.clientY - rect.top - view.y) / view.scale));
       setCursorWorld({ x: wx, y: wy });
     }
 
@@ -225,7 +225,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
       onSelect({ kind: 'document' });
     }
     if (drag.mode === 'node' && drag.moved && dragOffset && drag.nodeId) {
-      onPinNode(drag.nodeId, { x: dragOffset.x, y: dragOffset.y });
+      onPinNode(drag.nodeId, { x: dragOffset.x, y: -dragOffset.y });
     }
     setDrag(null);
     setDragOffset(null);
@@ -268,7 +268,9 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     for (let w = minWorldY; w <= maxWorldY; w += minor) {
       const screen = w * view.scale + view.y;
       if (screen >= RULER_TOP && screen <= viewport.height) {
-        ys.push({ world: w, screen, isMajor: w % major === 0 });
+        // Cartesian Y-up: positive above origin, negative below origin
+        const cartesianY = w === 0 ? 0 : -w;
+        ys.push({ world: cartesianY, screen, isMajor: w % major === 0 });
       }
     }
 
@@ -279,12 +281,22 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
   const activeNodeMarker = useMemo(() => {
     if (!layout) return null;
     if (dragOffset) {
-      return { x: dragOffset.x, y: dragOffset.y, isDragging: true };
+      return {
+        x: dragOffset.x,
+        svgY: dragOffset.y,
+        y: dragOffset.y === 0 ? 0 : -dragOffset.y,
+        isDragging: true,
+      };
     }
     if (selection.kind === 'node') {
       const found = layout.nodes.find((n) => n.id === selection.id);
       if (found) {
-        return { x: found.x, y: found.y, isDragging: false };
+        return {
+          x: found.x,
+          svgY: found.y,
+          y: found.y === 0 ? 0 : -found.y,
+          isDragging: false,
+        };
       }
     }
     return null;
@@ -369,7 +381,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     ? activeNodeMarker.x * view.scale + view.x
     : null;
   const activeScreenY = activeNodeMarker
-    ? activeNodeMarker.y * view.scale + view.y
+    ? activeNodeMarker.svgY * view.scale + view.y
     : null;
 
   return (

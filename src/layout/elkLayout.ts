@@ -357,7 +357,8 @@ export async function layoutDocument(doc: GlyphDocument): Promise<LayoutResult> 
         if (node) {
           const isPinned = Boolean(node.pinned && node.position);
           const finalX = isPinned ? Math.round(node.position!.x) : absX;
-          const finalY = isPinned ? Math.round(node.position!.y) : absY;
+          // Canonical position.y uses Cartesian Y-up; SVG space is Y-down
+          const finalY = isPinned ? Math.round(-node.position!.y) : absY;
           positionedNodesMap.set(node.id, {
             id: node.id,
             node,
