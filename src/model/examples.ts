@@ -1,5 +1,8 @@
 import flowchartBasic from '../../examples/flowchart-basic.glyph.json';
 import agentWorkflow from '../../examples/agent-workflow.glyph.json';
+import tcpStateMachine from '../../examples/tcp-state-machine.glyph.json';
+import webArchitecture from '../../examples/web-architecture.glyph.json';
+import konigsbergBridges from '../../examples/konigsberg-bridges.glyph.json';
 import type { GlyphDocument } from './types';
 
 export interface ExamplePreset {
@@ -13,14 +16,32 @@ export const EXAMPLE_PRESETS: ExamplePreset[] = [
   {
     key: 'flowchart-basic',
     name: 'PR Review Flow',
-    description: 'Branching flowchart with CI retry cycle',
+    description: 'Branching CI/CD flowchart with retry cycles',
     document: flowchartBasic as GlyphDocument,
   },
   {
     key: 'agent-workflow',
     name: 'AI Agent Loop',
-    description: 'LR workflow with group container & pinned note',
+    description: 'Plan → Tool → Verify loop with group container & pinned note',
     document: agentWorkflow as GlyphDocument,
+  },
+  {
+    key: 'tcp-state-machine',
+    name: 'TCP State Machine',
+    description: 'Classic RFC 793 handshake & teardown transitions',
+    document: tcpStateMachine as GlyphDocument,
+  },
+  {
+    key: 'web-architecture',
+    name: 'Web App Architecture',
+    description: 'Multi-tier CDN, Load Balancer, API, Worker, Cache & DB',
+    document: webArchitecture as GlyphDocument,
+  },
+  {
+    key: 'konigsberg-bridges',
+    name: 'Seven Bridges of Königsberg',
+    description: 'Euler’s 1736 graph theory puzzle with parallel edges & fanning',
+    document: konigsbergBridges as GlyphDocument,
   },
 ];
 

@@ -1,0 +1,34 @@
+{
+  "version": "0.1",
+  "id": "tcp_state_machine",
+  "title": "TCP Connection Lifecycle (RFC 793)",
+  "type": "state-machine",
+  "layout": {
+    "algorithm": "layered",
+    "direction": "TB",
+    "nodeSpacing": 44,
+    "rankSpacing": 56
+  },
+  "nodes": [
+    { "id": "closed", "label": "CLOSED", "kind": "start" },
+    { "id": "listen", "label": "LISTEN", "kind": "process" },
+    { "id": "syn_sent", "label": "SYN_SENT", "kind": "process" },
+    { "id": "syn_rcvd", "label": "SYN_RCVD", "kind": "process" },
+    { "id": "established", "label": "ESTABLISHED", "kind": "decision" },
+    { "id": "fin_wait_1", "label": "FIN_WAIT_1", "kind": "process" },
+    { "id": "close_wait", "label": "CLOSE_WAIT", "kind": "process" },
+    { "id": "time_wait", "label": "TIME_WAIT", "kind": "end" }
+  ],
+  "edges": [
+    { "id": "e1", "source": "closed", "target": "listen", "label": "passive open" },
+    { "id": "e2", "source": "closed", "target": "syn_sent", "label": "active open / SYN" },
+    { "id": "e3", "source": "listen", "target": "syn_rcvd", "label": "SYN → SYN+ACK" },
+    { "id": "e4", "source": "syn_sent", "target": "established", "label": "SYN+ACK → ACK" },
+    { "id": "e5", "source": "syn_rcvd", "target": "established", "label": "ACK" },
+    { "id": "e6", "source": "established", "target": "fin_wait_1", "label": "close / FIN" },
+    { "id": "e7", "source": "established", "target": "close_wait", "label": "rcv FIN / ACK" },
+    { "id": "e8", "source": "fin_wait_1", "target": "time_wait", "label": "FIN+ACK → ACK" },
+    { "id": "e9", "source": "time_wait", "target": "closed", "label": "2MSL timeout", "kind": "dashed" },
+    { "id": "e10", "source": "close_wait", "target": "closed", "label": "FIN → ACK", "kind": "dashed" }
+  ]
+}

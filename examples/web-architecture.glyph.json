@@ -1,0 +1,37 @@
+{
+  "version": "0.1",
+  "id": "web_architecture",
+  "title": "Modern Web App Architecture",
+  "type": "architecture",
+  "layout": {
+    "algorithm": "layered",
+    "direction": "LR",
+    "nodeSpacing": 40,
+    "rankSpacing": 68
+  },
+  "groups": [
+    { "id": "edge_tier", "label": "Edge" },
+    { "id": "app_tier", "label": "Application Tier" },
+    { "id": "data_tier", "label": "Data Tier" }
+  ],
+  "nodes": [
+    { "id": "client", "label": "Browser / App", "kind": "io" },
+    { "id": "cdn", "label": "CDN & WAF", "kind": "process", "group": "edge_tier" },
+    { "id": "lb", "label": "Load Balancer", "kind": "decision", "group": "edge_tier" },
+    { "id": "api_a", "label": "API Service", "kind": "process", "group": "app_tier" },
+    { "id": "worker", "label": "Async Worker", "kind": "process", "group": "app_tier" },
+    { "id": "redis", "label": "Redis Cache", "kind": "process", "group": "data_tier" },
+    { "id": "postgres", "label": "PostgreSQL", "kind": "process", "group": "data_tier" },
+    { "id": "queue", "label": "Job Queue", "kind": "io", "group": "data_tier" }
+  ],
+  "edges": [
+    { "id": "e1", "source": "client", "target": "cdn", "label": "HTTPS" },
+    { "id": "e2", "source": "cdn", "target": "lb" },
+    { "id": "e3", "source": "lb", "target": "api_a", "label": "/api/*" },
+    { "id": "e4", "source": "api_a", "target": "redis", "label": "cache" },
+    { "id": "e5", "source": "api_a", "target": "postgres", "label": "SQL" },
+    { "id": "e6", "source": "api_a", "target": "queue", "label": "enqueue", "kind": "dashed" },
+    { "id": "e7", "source": "queue", "target": "worker", "label": "consume", "kind": "dashed" },
+    { "id": "e8", "source": "worker", "target": "postgres", "label": "write" }
+  ]
+}

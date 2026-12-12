@@ -1,0 +1,58 @@
+{
+  "version": "0.1",
+  "id": "konigsberg_bridges",
+  "title": "Seven Bridges of Königsberg (Euler, 1736)",
+  "type": "architecture",
+  "layout": {
+    "algorithm": "layered",
+    "direction": "LR",
+    "nodeSpacing": 48,
+    "rankSpacing": 80
+  },
+  "nodes": [
+    {
+      "id": "north_bank",
+      "label": "North Bank (A)",
+      "kind": "process",
+      "pinned": true,
+      "position": { "x": 210, "y": 300 }
+    },
+    {
+      "id": "kneiphof",
+      "label": "Kneiphof Island (B)",
+      "kind": "decision",
+      "pinned": true,
+      "position": { "x": 40, "y": 175 }
+    },
+    {
+      "id": "lomse",
+      "label": "Lomse Island (C)",
+      "kind": "process",
+      "pinned": true,
+      "position": { "x": 380, "y": 185 }
+    },
+    {
+      "id": "south_bank",
+      "label": "South Bank (D)",
+      "kind": "process",
+      "pinned": true,
+      "position": { "x": 210, "y": 60 }
+    },
+    {
+      "id": "euler_note",
+      "label": "All 4 vertices have odd degree → no Eulerian path",
+      "kind": "note",
+      "pinned": true,
+      "position": { "x": 110, "y": 380 }
+    }
+  ],
+  "edges": [
+    { "id": "b1", "source": "kneiphof", "target": "north_bank", "label": "Bridge 1", "sourceSide": "north", "targetSide": "west" },
+    { "id": "b2", "source": "kneiphof", "target": "north_bank", "label": "Bridge 2", "sourceSide": "north", "targetSide": "west" },
+    { "id": "b3", "source": "kneiphof", "target": "south_bank", "label": "Bridge 3", "sourceSide": "south", "targetSide": "west" },
+    { "id": "b4", "source": "kneiphof", "target": "south_bank", "label": "Bridge 4", "sourceSide": "south", "targetSide": "west" },
+    { "id": "b5", "source": "kneiphof", "target": "lomse", "label": "Bridge 5", "sourceSide": "east", "targetSide": "west" },
+    { "id": "b6", "source": "north_bank", "target": "lomse", "label": "Bridge 6", "sourceSide": "east", "targetSide": "north" },
+    { "id": "b7", "source": "south_bank", "target": "lomse", "label": "Bridge 7", "sourceSide": "east", "targetSide": "south" }
+  ]
+}
