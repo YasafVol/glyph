@@ -36,6 +36,11 @@ export interface NodeStyle {
   textColor?: string;
 }
 
+export interface Size {
+  width: number;
+  height: number;
+}
+
 export interface GlyphNode {
   id: string;
   label: string;
@@ -45,6 +50,7 @@ export interface GlyphNode {
   ports?: GlyphPort[];
   pinned?: boolean;
   position?: Point;
+  size?: Size;
   style?: NodeStyle;
 }
 

@@ -27,6 +27,7 @@ import type {
   Point,
   PortSide,
   Selection,
+  Size,
 } from './model/types';
 import {
   makeUniqueId,
@@ -383,6 +384,26 @@ export const App: React.FC = () => {
                 position: {
                   x: Math.round(position.x),
                   y: Math.round(position.y),
+                },
+              }
+            : n,
+        ),
+      }));
+    },
+    [handleUpdateDocument],
+  );
+
+  const handleResizeNode = useCallback(
+    (nodeId: string, size: Size) => {
+      handleUpdateDocument((prev) => ({
+        ...prev,
+        nodes: prev.nodes.map((n) =>
+          n.id === nodeId
+            ? {
+                ...n,
+                size: {
+                  width: Math.max(60, Math.round(size.width)),
+                  height: Math.max(32, Math.round(size.height)),
                 },
               }
             : n,
@@ -787,6 +808,7 @@ export const App: React.FC = () => {
             onCreateEdge={handleCreateEdge}
             onRenameLabel={handleRenameLabel}
             onPinNode={handlePinNode}
+            onResizeNode={handleResizeNode}
             onSetEdgeSide={handleSetEdgeSide}
             onUpdateEdgeWaypoints={handleUpdateEdgeWaypoints}
             onResetLayout={handleResetLayout}

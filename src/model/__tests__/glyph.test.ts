@@ -223,4 +223,29 @@ describe('ELK layout & SVG export', () => {
     expect(sketchSvg).toContain('data-node-id="blocker"');
     expect(sketchSvg).toContain('<path ');
   });
+
+  it('validates and honors explicit node size in layout', async () => {
+    const doc: GlyphDocument = {
+      version: '0.1',
+      title: 'Custom Node Size',
+      nodes: [
+        { id: 'big', label: 'Big Box', size: { width: 280, height: 110 } },
+      ],
+      edges: [],
+    };
+    expect(validateDocumentObject(doc).ok).toBe(true);
+
+    const layout = await layoutDocument(doc);
+    expect(layout.nodes[0].width).toBe(280);
+    expect(layout.nodes[0].height).toBe(110);
+
+    const invalid = validateDocumentObject({
+      ...doc,
+      nodes: [{ id: 'tiny', label: 'Tiny', size: { width: 20, height: 10 } }],
+    });
+    expect(invalid.ok).toBe(false);
+    expect(invalid.diagnostics.some((d) => d.path === '$.nodes[0].size')).toBe(
+      true,
+    );
+  });
 });

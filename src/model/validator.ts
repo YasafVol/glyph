@@ -352,6 +352,21 @@ export function validateDocumentObject(input: unknown): ValidationResult {
         );
       }
 
+      if (rawNode.size !== undefined) {
+        if (
+          !isRecord(rawNode.size) ||
+          !isFiniteNumber(rawNode.size.width) ||
+          !isFiniteNumber(rawNode.size.height) ||
+          rawNode.size.width < 60 ||
+          rawNode.size.height < 32
+        ) {
+          error(
+            `${path}.size`,
+            'Node size must be an object with width >= 60 and height >= 32.',
+          );
+        }
+      }
+
       if (rawNode.style !== undefined) {
         if (!isRecord(rawNode.style)) {
           error(`${path}.style`, 'Node style must be an object.');

@@ -156,6 +156,16 @@
           "$ref": "#/$defs/point",
           "description": "V0.1: persisted only for pinned nodes."
         },
+        "size": {
+          "type": "object",
+          "description": "Optional explicit node dimensions; auto-sized from label when omitted.",
+          "required": ["width", "height"],
+          "additionalProperties": false,
+          "properties": {
+            "width": { "type": "number", "minimum": 60 },
+            "height": { "type": "number", "minimum": 32 }
+          }
+        },
         "style": {
           "type": "object",
           "additionalProperties": false,

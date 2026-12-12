@@ -23,6 +23,7 @@ import type {
   PortSide,
   Selection,
 } from '../model/types';
+import { measureNode } from '../layout/elkLayout';
 import { ID_PATTERN } from '../model/validator';
 
 export type RightTab = 'inspector' | 'json' | 'diagnostics';
@@ -309,6 +310,89 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               }}
             />
           </label>
+
+          <div className="pin-box">
+            <div className="pin-box-header">
+              <span>Size</span>
+              {selectedNode.size ? (
+                <button
+                  type="button"
+                  className="mini-btn"
+                  onClick={() => {
+                    onUpdateDocument((prev) => ({
+                      ...prev,
+                      nodes: prev.nodes.map((n) => {
+                        if (n.id !== selectedNode.id) return n;
+                        const next = { ...n };
+                        delete next.size;
+                        return next;
+                      }),
+                    }));
+                  }}
+                >
+                  Auto
+                </button>
+              ) : (
+                <span className="pin-auto-tag">Auto-sized</span>
+              )}
+            </div>
+            <div className="field-row">
+              <label className="field">
+                <span>Width</span>
+                <input
+                  type="number"
+                  min={60}
+                  max={600}
+                  value={selectedNode.size?.width ?? measureNode(selectedNode).width}
+                  onChange={(e) => {
+                    const width = Math.max(60, Number(e.target.value) || 60);
+                    const fallback = measureNode(selectedNode);
+                    onUpdateDocument((prev) => ({
+                      ...prev,
+                      nodes: prev.nodes.map((n) =>
+                        n.id === selectedNode.id
+                          ? {
+                              ...n,
+                              size: {
+                                width,
+                                height: n.size?.height ?? fallback.height,
+                              },
+                            }
+                          : n,
+                      ),
+                    }));
+                  }}
+                />
+              </label>
+              <label className="field">
+                <span>Height</span>
+                <input
+                  type="number"
+                  min={32}
+                  max={400}
+                  value={selectedNode.size?.height ?? measureNode(selectedNode).height}
+                  onChange={(e) => {
+                    const height = Math.max(32, Number(e.target.value) || 32);
+                    const fallback = measureNode(selectedNode);
+                    onUpdateDocument((prev) => ({
+                      ...prev,
+                      nodes: prev.nodes.map((n) =>
+                        n.id === selectedNode.id
+                          ? {
+                              ...n,
+                              size: {
+                                width: n.size?.width ?? fallback.width,
+                                height,
+                              },
+                            }
+                          : n,
+                      ),
+                    }));
+                  }}
+                />
+              </label>
+            </div>
+          </div>
 
           <div className="pin-box">
             <div className="pin-box-header">

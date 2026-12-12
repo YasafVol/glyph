@@ -21,6 +21,13 @@ const DIRECTION_MAP: Record<LayoutDirection, string> = {
 };
 
 export function measureNode(node: GlyphNode): { width: number; height: number } {
+  if (node.size) {
+    return {
+      width: Math.max(60, Math.round(node.size.width)),
+      height: Math.max(32, Math.round(node.size.height)),
+    };
+  }
+
   const labelLen = Math.max(node.label.trim().length, 4);
   const charWidth = 7.6;
   const kind = node.kind ?? 'process';

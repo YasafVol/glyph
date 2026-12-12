@@ -22,6 +22,7 @@ import type {
   PortSide,
   PositionedNode,
   Selection,
+  Size,
 } from '../model/types';
 import {
   buildRoughEdgePaths,
@@ -57,6 +58,7 @@ interface DiagramCanvasProps {
   ) => void;
   onRenameLabel: (kind: 'node' | 'edge', id: string, label: string) => void;
   onPinNode: (nodeId: string, position: Point) => void;
+  onResizeNode: (nodeId: string, size: Size) => void;
   onSetEdgeSide: (
     edgeId: string,
     end: 'source' | 'target',
@@ -73,7 +75,7 @@ interface ViewTransform {
 }
 
 interface DragState {
-  mode: 'pan' | 'node' | 'edge-end' | 'new-edge' | 'waypoint';
+  mode: 'pan' | 'node' | 'resize' | 'edge-end' | 'new-edge' | 'waypoint';
   startClientX: number;
   startClientY: number;
   startViewX: number;
@@ -81,6 +83,8 @@ interface DragState {
   nodeId?: string;
   startNodeX?: number;
   startNodeY?: number;
+  startNodeW?: number;
+  startNodeH?: number;
   edgeId?: string;
   edgeEnd?: 'source' | 'target';
   anchorNodeId?: string;
@@ -141,6 +145,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
   onCreateEdge,
   onRenameLabel,
   onPinNode,
+  onResizeNode,
   onSetEdgeSide,
   onUpdateEdgeWaypoints,
   onResetLayout,
@@ -157,6 +162,11 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     nodeId: string;
     x: number;
     y: number;
+  } | null>(null);
+  const [resizePreview, setResizePreview] = useState<{
+    nodeId: string;
+    width: number;
+    height: number;
   } | null>(null);
   const [edgeSnapPreview, setEdgeSnapPreview] = useState<{
     edgeId: string;
@@ -323,6 +333,25 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     });
   };
 
+  const handleNodeResizePointerDown = (
+    e: React.PointerEvent<SVGRectElement>,
+    pn: PositionedNode,
+  ) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    setDrag({
+      mode: 'resize',
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startViewX: view.x,
+      startViewY: view.y,
+      nodeId: pn.id,
+      startNodeW: pn.width,
+      startNodeH: pn.height,
+      moved: false,
+    });
+  };
+
   const handleAnchorStartNewEdge = (
     e: React.PointerEvent<SVGCircleElement>,
     pn: PositionedNode,
@@ -440,6 +469,22 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
       return;
     }
 
+    if (drag.mode === 'resize' && drag.nodeId !== undefined) {
+      if (moved) {
+        const nextW = Math.max(
+          60,
+          Math.round((drag.startNodeW ?? 140) + dx / view.scale),
+        );
+        const nextH = Math.max(
+          32,
+          Math.round((drag.startNodeH ?? 52) + dy / view.scale),
+        );
+        setResizePreview({ nodeId: drag.nodeId, width: nextW, height: nextH });
+      }
+      if (!drag.moved && moved) setDrag({ ...drag, moved: true });
+      return;
+    }
+
     if (
       drag.mode === 'new-edge' &&
       drag.nodeId &&
@@ -518,6 +563,12 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     if (drag.mode === 'node' && drag.moved && dragOffset && drag.nodeId) {
       onPinNode(drag.nodeId, { x: dragOffset.x, y: -dragOffset.y });
     }
+    if (drag.mode === 'resize' && drag.moved && resizePreview && drag.nodeId) {
+      onResizeNode(drag.nodeId, {
+        width: resizePreview.width,
+        height: resizePreview.height,
+      });
+    }
     if (drag.mode === 'edge-end' && edgeSnapPreview) {
       onSetEdgeSide(
         edgeSnapPreview.edgeId,
@@ -545,6 +596,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     }
     setDrag(null);
     setDragOffset(null);
+    setResizePreview(null);
     setEdgeSnapPreview(null);
     setNewEdgePreview(null);
     setWaypointPreview(null);
@@ -1349,12 +1401,19 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                 edgeSnapPreview?.nodeId === pn.id ||
                 newEdgePreview?.targetId === pn.id;
               const isDraggingThis = dragOffset?.nodeId === pn.id;
+              const isResizingThis = resizePreview?.nodeId === pn.id;
               const drawX = isDraggingThis ? dragOffset.x : pn.x;
               const drawY = isDraggingThis ? dragOffset.y : pn.y;
+              const drawW = isResizingThis ? resizePreview.width : pn.width;
+              const drawH = isResizingThis ? resizePreview.height : pn.height;
+              const effectivePn: PositionedNode =
+                isResizingThis
+                  ? { ...pn, width: drawW, height: drawH }
+                  : pn;
               const palette = getNodePalette(pn.node.kind);
               const textColor = pn.node.style?.textColor ?? palette.text;
               const cardinals = getCardinalPoints({
-                ...pn,
+                ...effectivePn,
                 x: 0,
                 y: 0,
               });
@@ -1370,8 +1429,8 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                       kind: 'node',
                       id: pn.id,
                       value: pn.node.label,
-                      screenX: (drawX + pn.width / 2) * view.scale + view.x,
-                      screenY: (drawY + pn.height / 2) * view.scale + view.y,
+                      screenX: (drawX + drawW / 2) * view.scale + view.x,
+                      screenY: (drawY + drawH / 2) * view.scale + view.y,
                     });
                   }}
                   style={{ cursor: isDraggingThis ? 'grabbing' : 'grab' }}
@@ -1380,8 +1439,8 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                     <rect
                       x={-4}
                       y={-4}
-                      width={pn.width + 8}
-                      height={pn.height + 8}
+                      width={drawW + 8}
+                      height={drawH + 8}
                       rx={11}
                       fill="none"
                       stroke="#3b82f6"
@@ -1389,10 +1448,10 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                       strokeWidth={3}
                     />
                   )}
-                  {renderNodeShape(pn, isSelected)}
+                  {renderNodeShape(effectivePn, isSelected)}
                   <text
-                    x={pn.width / 2}
-                    y={pn.height / 2 + 4}
+                    x={drawW / 2}
+                    y={drawH / 2 + 4}
                     textAnchor="middle"
                     fontSize={12.5}
                     fontWeight={600}
@@ -1402,6 +1461,24 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                   >
                     {pn.node.label}
                   </text>
+
+                  {/* Bottom-right resize handle when node is selected */}
+                  {isSelected && (
+                    <rect
+                      x={drawW - 2}
+                      y={drawH - 2}
+                      width={9}
+                      height={9}
+                      rx={2}
+                      fill="#ffffff"
+                      stroke="#2563eb"
+                      strokeWidth={1.8}
+                      style={{ cursor: 'nwse-resize' }}
+                      onPointerDown={(e) => handleNodeResizePointerDown(e, pn)}
+                    >
+                      <title>Drag to resize node ({drawW} × {drawH})</title>
+                    </rect>
+                  )}
 
                   {/* Interactive cardinal anchor dots: drag to draw a new edge! */}
                   {(isSelected || isSnapNode) && (
