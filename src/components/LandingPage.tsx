@@ -4,11 +4,11 @@ import {
   Braces,
   Download,
   GitBranch,
-  Github,
   Layers,
   Pencil,
   ShieldCheck,
   Sparkles,
+  Star,
   Waypoints,
 } from 'lucide-react';
 import iconUrl from '../../assets/icon.svg';
@@ -53,8 +53,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenEditor }) => {
               className="top-btn"
               style={{ textDecoration: 'none' }}
             >
-              <Github size={14} />
-              GitHub
+              <Star size={14} />
+              Star on GitHub
             </a>
             <button
               type="button"
@@ -362,13 +362,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenEditor }) => {
       </main>
 
       <footer className="landing-footer">
-        <span>Glyph v0.1 · Open-source structured diagram editor</span>
+        <span>
+          Glyph v0.1 · MIT License · © 2026 Yasaf Volinsky
+        </span>
         <a
           href="https://github.com/YasafVol/glyph"
           target="_blank"
           rel="noreferrer"
         >
-          github.com/YasafVol/glyph
+          ★ Star on GitHub (YasafVol/glyph)
         </a>
       </footer>
     </div>

@@ -4,7 +4,7 @@
 
 A structured, JSON-first diagram editor combining Excalidraw-style visual editing with a canonical, versioned JSON graph AST—built for flowcharts, state machines, architecture diagrams, and AI-agent workflows.
 
-**Live demo:** https://glyph-diagrams.pages.dev
+**Live demo:** https://glyph-diagrams.pages.dev · [![Star on GitHub](https://img.shields.io/github/stars/YasafVol/glyph?style=social)](https://github.com/YasafVol/glyph)
 
 ## Features
 
@@ -31,3 +31,7 @@ npm run typecheck   # TypeScript type checking
 npm test            # Vitest unit test suite
 npm run build       # Production build (outputs to dist/)
 ```
+
+## License
+
+MIT License — Copyright (c) 2026 Yasaf Volinsky ([LICENSE](LICENSE)). Attribution is required when redistributing or building upon this software.
