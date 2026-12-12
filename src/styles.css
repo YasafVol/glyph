@@ -1295,32 +1295,84 @@ body,
   background: var(--surface-alt);
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
   font-size: 12px;
   font-weight: 600;
   color: var(--text-muted);
 }
 
+.showcase-bar-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.showcase-live-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
 .showcase-code {
   margin: 0;
-  padding: 16px;
+  padding: 12px 0;
   font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 1.55;
+  font-size: 11.5px;
+  line-height: 1.5;
   color: #1e293b;
   overflow-x: auto;
+  max-height: 310px;
+  overflow-y: auto;
   background: #fbfdff;
   flex: 1;
 }
 
+.code-line {
+  display: block;
+  padding: 0 16px;
+  transition: background 0.15s;
+}
+
+.code-line.is-highlighted {
+  background: #fef3c7;
+  color: #92400e;
+  font-weight: 600;
+}
+
 .showcase-visual {
-  padding: 20px;
+  padding: 16px 18px 12px;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   flex: 1;
   background: radial-gradient(#cbd5e1 1px, transparent 1px);
   background-size: 18px 18px;
+}
+
+.showcase-svg {
+  touch-action: none;
+  user-select: none;
+}
+
+.showcase-hint {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.showcase-hint code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  background: rgba(255, 255, 255, 0.85);
+  padding: 1px 4px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
 }
 
 /* Benefits */
