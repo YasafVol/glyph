@@ -23,6 +23,7 @@ import type {
   Selection,
   Size,
 } from '../model/types';
+import { wrapLabelLines } from '../layout/elkLayout';
 import {
   buildRoughEdgePaths,
   buildRoughGroupPaths,
@@ -248,16 +249,18 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     const contentW = Math.max(120, maxX - minX);
     const contentH = Math.max(100, maxY - minY);
 
-    const pad = 68;
-    const availW = Math.max(100, rect.width - rulerLeft - pad * 2);
-    const availH = Math.max(100, rect.height - rulerTop - pad * 2);
+    const padX = 36;
+    const padTop = 64;
+    const padBottom = 46;
+    const availW = Math.max(100, rect.width - rulerLeft - padX * 2);
+    const availH = Math.max(100, rect.height - rulerTop - padTop - padBottom);
     const scale = Math.min(
       1.25,
       Math.max(0.25, Math.min(availW / contentW, availH / contentH)),
     );
 
     const centerX = rulerLeft + (rect.width - rulerLeft) / 2;
-    const centerY = rulerTop + (rect.height - rulerTop) / 2;
+    const centerY = rulerTop + padTop + (rect.height - rulerTop - padTop - padBottom) / 2;
     const x = centerX - (minX + contentW / 2) * scale;
     const y = centerY - (minY + contentH / 2) * scale;
 
@@ -1116,7 +1119,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
         <span className="canvas-hint">
           {tool !== 'select'
             ? `Click anywhere on canvas to place ${tool} node`
-            : 'Double-click label to edit · Drag anchor dots to draw edge · Drag edge midpoints to bend'}
+            : 'Double-click to edit · Drag dots to connect · Drag edge midpoints to bend'}
         </span>
       </div>
 
@@ -1467,18 +1470,36 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                     />
                   )}
                   {renderNodeShape(effectivePn, isSelected)}
-                  <text
-                    x={drawW / 2}
-                    y={drawH / 2 + 4}
-                    textAnchor="middle"
-                    fontSize={12.5}
-                    fontWeight={600}
-                    fontFamily={canvasFont}
-                    fill={textColor}
-                    style={{ userSelect: 'none', pointerEvents: 'none' }}
-                  >
-                    {pn.node.label}
-                  </text>
+                  {(() => {
+                    const maxChars =
+                      (pn.node.kind ?? 'process') === 'decision' ? 20 : 26;
+                    const lines = wrapLabelLines(pn.node.label, maxChars);
+                    const lineHeight = 16;
+                    const startY =
+                      drawH / 2 - ((lines.length - 1) * lineHeight) / 2 + 4;
+                    return (
+                      <text
+                        x={drawW / 2}
+                        y={startY}
+                        textAnchor="middle"
+                        fontSize={12.5}
+                        fontWeight={600}
+                        fontFamily={canvasFont}
+                        fill={textColor}
+                        style={{ userSelect: 'none', pointerEvents: 'none' }}
+                      >
+                        {lines.map((line, i) => (
+                          <tspan
+                            key={i}
+                            x={drawW / 2}
+                            dy={i === 0 ? 0 : lineHeight}
+                          >
+                            {line}
+                          </tspan>
+                        ))}
+                      </text>
+                    );
+                  })()}
 
                   {/* Bottom-right resize handle when node is selected */}
                   {isSelected && (

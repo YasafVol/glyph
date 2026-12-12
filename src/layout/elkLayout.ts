@@ -20,6 +20,23 @@ const DIRECTION_MAP: Record<LayoutDirection, string> = {
   RL: 'LEFT',
 };
 
+export function wrapLabelLines(label: string, maxChars = 26): string[] {
+  const words = label.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [''];
+  const lines: string[] = [];
+  let current = words[0];
+  for (let i = 1; i < words.length; i += 1) {
+    if (current.length + 1 + words[i].length <= maxChars) {
+      current += ` ${words[i]}`;
+    } else {
+      lines.push(current);
+      current = words[i];
+    }
+  }
+  lines.push(current);
+  return lines;
+}
+
 export function measureNode(node: GlyphNode): { width: number; height: number } {
   if (node.size) {
     return {
@@ -28,30 +45,58 @@ export function measureNode(node: GlyphNode): { width: number; height: number } 
     };
   }
 
-  const labelLen = Math.max(node.label.trim().length, 4);
-  const charWidth = 7.6;
   const kind = node.kind ?? 'process';
+  const maxChars = kind === 'decision' ? 20 : 26;
+  const lines = wrapLabelLines(node.label, maxChars);
+  const longestLine = Math.max(...lines.map((l) => l.length), 4);
+  const extraHeight = Math.max(0, lines.length - 1) * 16;
+  const charWidth = 7.6;
 
   if (kind === 'decision') {
-    const width = Math.min(260, Math.max(136, Math.round(labelLen * charWidth + 56)));
-    const height = 74;
-    return { width, height };
+    const width = Math.min(260, Math.max(136, Math.round(longestLine * charWidth + 56)));
+    return { width, height: 74 + extraHeight };
   }
   if (kind === 'start' || kind === 'end') {
-    const width = Math.min(240, Math.max(118, Math.round(labelLen * charWidth + 44)));
-    return { width, height: 46 };
+    const width = Math.min(240, Math.max(118, Math.round(longestLine * charWidth + 44)));
+    return { width, height: 46 + extraHeight };
   }
   if (kind === 'note') {
-    const width = Math.min(240, Math.max(120, Math.round(labelLen * charWidth + 36)));
-    return { width, height: 48 };
+    const width = Math.min(250, Math.max(120, Math.round(longestLine * charWidth + 36)));
+    return { width, height: 48 + extraHeight };
   }
-  const width = Math.min(260, Math.max(136, Math.round(labelLen * charWidth + 44)));
-  const height = 52;
-  return { width, height };
+  const width = Math.min(260, Math.max(136, Math.round(longestLine * charWidth + 44)));
+  return { width, height: 52 + extraHeight };
 }
 
 export interface LayoutOptions {
   fanSharedAnchors?: boolean;
+}
+
+function projectPointOntoDiamond(node: PositionedNode, pt: Point): Point {
+  if ((node.node.kind ?? 'process') !== 'decision') return pt;
+  const cx = node.x + node.width / 2;
+  const cy = node.y + node.height / 2;
+  const hw = node.width / 2;
+  const hh = node.height / 2;
+
+  const eps = 3;
+  if (Math.abs(pt.y - node.y) <= eps) {
+    const ratio = Math.min(0.92, Math.abs(pt.x - cx) / hw);
+    return { x: Math.round(pt.x), y: Math.round(cy - hh * (1 - ratio)) };
+  }
+  if (Math.abs(pt.y - (node.y + node.height)) <= eps) {
+    const ratio = Math.min(0.92, Math.abs(pt.x - cx) / hw);
+    return { x: Math.round(pt.x), y: Math.round(cy + hh * (1 - ratio)) };
+  }
+  if (Math.abs(pt.x - node.x) <= eps) {
+    const ratio = Math.min(0.92, Math.abs(pt.y - cy) / hh);
+    return { x: Math.round(cx - hw * (1 - ratio)), y: Math.round(pt.y) };
+  }
+  if (Math.abs(pt.x - (node.x + node.width)) <= eps) {
+    const ratio = Math.min(0.92, Math.abs(pt.y - cy) / hh);
+    return { x: Math.round(cx + hw * (1 - ratio)), y: Math.round(pt.y) };
+  }
+  return pt;
 }
 
 function getSideAnchor(
@@ -64,18 +109,24 @@ function getSideAnchor(
   const t =
     slotCount <= 1
       ? 0.5
-      : 0.22 + (0.56 * slotIndex) / Math.max(1, slotCount - 1);
+      : 0.25 + (0.5 * slotIndex) / Math.max(1, slotCount - 1);
 
+  let pt: Point;
   switch (side) {
     case 'north':
-      return { x: node.x + node.width * t, y: node.y };
+      pt = { x: node.x + node.width * t, y: node.y };
+      break;
     case 'south':
-      return { x: node.x + node.width * t, y: node.y + node.height };
+      pt = { x: node.x + node.width * t, y: node.y + node.height };
+      break;
     case 'west':
-      return { x: node.x, y: node.y + node.height * t };
+      pt = { x: node.x, y: node.y + node.height * t };
+      break;
     case 'east':
-      return { x: node.x + node.width, y: node.y + node.height * t };
+      pt = { x: node.x + node.width, y: node.y + node.height * t };
+      break;
   }
+  return projectPointOntoDiamond(node, pt);
 }
 
 function getSideNormal(side: PortSide): Point {
@@ -337,6 +388,51 @@ function computePolylineMidpoint(points: Point[]): Point | undefined {
   return points[Math.floor(points.length / 2)];
 }
 
+function computeBestLabelPosition(
+  points: Point[],
+  label: string,
+  allNodes: PositionedNode[],
+): Point | undefined {
+  if (points.length < 2) return computePolylineMidpoint(points);
+  const halfW = label.length * 3.8 + 10;
+  const halfH = 12;
+
+  let bestPt: Point | undefined;
+  let bestScore = -Infinity;
+
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const a = points[i];
+    const b = points[i + 1];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 20) continue;
+
+    for (const frac of [0.5, 0.35, 0.65]) {
+      const mx = a.x + (b.x - a.x) * frac;
+      const my = a.y + (b.y - a.y) * frac;
+      let overlapsNode = false;
+      for (const n of allNodes) {
+        if (
+          mx + halfW > n.x - 6 &&
+          mx - halfW < n.x + n.width + 6 &&
+          my + halfH > n.y - 6 &&
+          my - halfH < n.y + n.height + 6
+        ) {
+          overlapsNode = true;
+          break;
+        }
+      }
+      const centerBonus = frac === 0.5 ? 20 : 0;
+      const score = len + centerBonus - (overlapsNode ? 10000 : 0);
+      if (score > bestScore) {
+        bestScore = score;
+        bestPt = { x: Math.round(mx), y: Math.round(my) };
+      }
+    }
+  }
+
+  return bestPt ?? computePolylineMidpoint(points);
+}
+
 export async function layoutDocument(
   doc: GlyphDocument,
   options: LayoutOptions = {},
@@ -582,6 +678,15 @@ export async function layoutDocument(
           points.push({ x: bp.x + ox, y: bp.y + oy });
         }
         points.push({ x: section.endPoint.x + ox, y: section.endPoint.y + oy });
+
+        // Project ELK endpoints onto diamond polygon edges if source/target is a decision diamond
+        if (points.length >= 2) {
+          points[0] = projectPointOntoDiamond(sourceNode, points[0]);
+          points[points.length - 1] = projectPointOntoDiamond(
+            targetNode,
+            points[points.length - 1],
+          );
+        }
       }
     }
 
@@ -613,7 +718,9 @@ export async function layoutDocument(
       points,
       sourceSide: meta.sourceSide,
       targetSide: meta.targetSide,
-      labelPosition: edge.label ? computePolylineMidpoint(points) : undefined,
+      labelPosition: edge.label
+        ? computeBestLabelPosition(points, edge.label, allPositionedNodes)
+        : undefined,
     });
   }
 

@@ -438,6 +438,7 @@ body,
   position: absolute;
   bottom: 14px;
   left: 36px;
+  max-width: calc(100% - 240px);
   z-index: 4;
   display: flex;
   align-items: center;
@@ -455,16 +456,20 @@ body,
   border-radius: 6px;
   border: 1px solid var(--border-strong);
   min-width: 108px;
+  flex-shrink: 0;
   text-align: center;
 }
 
 .canvas-hint {
   font-size: 11px;
   color: var(--text-muted);
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.88);
   padding: 4px 8px;
   border-radius: 6px;
   border: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Right pane tabs */

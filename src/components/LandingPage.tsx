@@ -47,7 +47,7 @@ const INITIAL_NODES: MiniNode[] = [
   { id: 'done', label: 'Goal Met?', kind: 'decision', x: 326, y: 80, width: 108, height: 74, pinned: false },
 ];
 
-const INITIAL_RETRY_BEND = { x: 228, y: 26 };
+const INITIAL_RETRY_BEND = { x: 228, y: 44 };
 
 // Convert showcase SVG y (0..210) to friendly Quadrant I Cartesian Y-up
 const toCartesianY = (svgY: number) => Math.round(210 - svgY);
@@ -120,10 +120,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenEditor }) => {
 
   const retryStart = { x: Math.round(done.x + done.width / 2), y: done.y };
   const retryEnd = { x: Math.round(plan.x + plan.width / 2), y: plan.y };
-  const e3Path = `M ${retryStart.x} ${retryStart.y} Q ${retryBend.x} ${retryBend.y} ${retryEnd.x} ${retryEnd.y}`;
+  // Compute Bezier control point Q so the curve passes directly through retryBend at t=0.5
+  const retryCtrl = {
+    x: Math.round(2 * retryBend.x - 0.5 * (retryStart.x + retryEnd.x)),
+    y: Math.round(2 * retryBend.y - 0.5 * (retryStart.y + retryEnd.y)),
+  };
+  const e3Path = `M ${retryStart.x} ${retryStart.y} Q ${retryCtrl.x} ${retryCtrl.y} ${retryEnd.x} ${retryEnd.y}`;
   const retryLabelPos = {
-    x: Math.round(0.25 * retryStart.x + 0.5 * retryBend.x + 0.25 * retryEnd.x),
-    y: Math.round(0.25 * retryStart.y + 0.5 * retryBend.y + 0.25 * retryEnd.y),
+    x: retryBend.x,
+    y: Math.max(18, retryBend.y - 16),
   };
 
   const hasEdits = nodes.some((n) => n.pinned) || retryBend.custom;

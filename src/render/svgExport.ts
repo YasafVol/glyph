@@ -1,3 +1,4 @@
+import { wrapLabelLines } from '../layout/elkLayout';
 import type {
   EdgeRoutingStyle,
   GlyphDocument,
@@ -292,10 +293,21 @@ export function buildStandaloneSvg(
       const palette = getNodePalette(pn.node.kind);
       const textColor = pn.node.style?.textColor ?? palette.text;
       const cx = Math.round(pn.x + pn.width / 2);
-      const cy = Math.round(pn.y + pn.height / 2 + 4);
+      const maxChars = (pn.node.kind ?? 'process') === 'decision' ? 20 : 26;
+      const lines = wrapLabelLines(pn.node.label, maxChars);
+      const lineHeight = 16;
+      const startY = Math.round(
+        pn.y + pn.height / 2 - ((lines.length - 1) * lineHeight) / 2 + 4,
+      );
+      const tspans = lines
+        .map(
+          (line, i) =>
+            `<tspan x="${cx}" dy="${i === 0 ? 0 : lineHeight}">${escapeXml(line)}</tspan>`,
+        )
+        .join('');
       return `  <g data-node-id="${escapeXml(pn.id)}">
     ${renderNodeShapeXml(pn, renderStyle)}
-    <text x="${cx}" y="${cy}" text-anchor="middle" font-family="${fontFamily}" font-size="12.5" font-weight="600" fill="${escapeXml(textColor)}">${escapeXml(pn.node.label)}</text>
+    <text x="${cx}" y="${startY}" text-anchor="middle" font-family="${fontFamily}" font-size="12.5" font-weight="600" fill="${escapeXml(textColor)}">${tspans}</text>
   </g>`;
     })
     .join('\n');

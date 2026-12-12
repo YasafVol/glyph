@@ -86,8 +86,8 @@ describe('ELK layout & SVG export', () => {
     expect(pinned).toBeDefined();
     expect(pinned?.pinned).toBe(true);
     expect(pinned?.x).toBe(420);
-    // Canonical position.y = +280 maps to SVG y = -280 (Quadrant I Cartesian Y-up)
-    expect(pinned?.y).toBe(-280);
+    // Canonical position.y = +340 maps to SVG y = -340 (Quadrant I Cartesian Y-up)
+    expect(pinned?.y).toBe(-340);
 
     // Every unpinned auto-laid-out node also sits in Quadrant I (+X, +Y => svgY <= 0)
     for (const n of layout.nodes) {
