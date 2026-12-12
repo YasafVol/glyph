@@ -7,6 +7,10 @@ import {
   Download,
   FileImage,
   FilePlus2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
   Pin,
   RotateCcw,
   Upload,
@@ -14,6 +18,7 @@ import {
 import iconUrl from '../assets/icon.svg';
 import { DiagramCanvas } from './components/DiagramCanvas';
 import { InspectorPanel, type RightTab } from './components/InspectorPanel';
+import { LandingPage } from './components/LandingPage';
 import { OutlinePanel } from './components/OutlinePanel';
 import { layoutDocument } from './layout/elkLayout';
 import { createStarterDocument, EXAMPLE_PRESETS } from './model/examples';
@@ -97,6 +102,11 @@ function slugify(title: string): string {
 }
 
 export const App: React.FC = () => {
+  const [viewMode, setViewMode] = useState<'landing' | 'editor'>(() =>
+    window.location.hash.startsWith('#/editor') ? 'editor' : 'landing',
+  );
+  const [leftPaneOpen, setLeftPaneOpen] = useState(true);
+  const [rightPaneOpen, setRightPaneOpen] = useState(true);
   const [doc, setDoc] = useState<GlyphDocument>(() => loadInitialDocument());
   const [rawJson, setRawJson] = useState<string>(() =>
     serializeDocument(loadInitialDocument()),
@@ -115,6 +125,17 @@ export const App: React.FC = () => {
     useState<LayoutDirection | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const layoutVersionRef = useRef(0);
+
+  // Keep viewMode synced with browser Back/Forward hash navigation
+  useEffect(() => {
+    const onHashChange = () => {
+      setViewMode(
+        window.location.hash.startsWith('#/editor') ? 'editor' : 'landing',
+      );
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   // Sync rawJson on initial mount with exact doc
   useEffect(() => {
@@ -312,6 +333,31 @@ export const App: React.FC = () => {
   const handleFormatJson = useCallback(() => {
     setRawJson(serializeDocument(doc));
   }, [doc]);
+
+  const handleRevertJson = useCallback(() => {
+    setRawJson(serializeDocument(doc));
+    setDiagnostics([]);
+  }, [doc]);
+
+  const handleOpenEditorFromLanding = useCallback(
+    (presetKey?: string) => {
+      if (presetKey === '__new__') {
+        applyValidDocument(createStarterDocument(), true);
+        setSelection({ kind: 'document' });
+      } else if (presetKey) {
+        const preset = EXAMPLE_PRESETS.find((p) => p.key === presetKey);
+        if (preset) {
+          applyValidDocument(preset.document, true);
+          setSelection({ kind: 'document' });
+        }
+      } else {
+        setTimeout(() => setFitSignal((s) => s + 1), 60);
+      }
+      window.location.hash = '#/editor';
+      setViewMode('editor');
+    },
+    [applyValidDocument],
+  );
 
   const handleAddNode = useCallback(() => {
     const id = makeUniqueId(
@@ -636,15 +682,45 @@ export const App: React.FC = () => {
   const isHorizontal = currentDirection === 'LR' || currentDirection === 'RL';
   const pinnedCount = doc.nodes.filter((n) => n.pinned).length;
 
+  if (viewMode === 'landing') {
+    return <LandingPage onOpenEditor={handleOpenEditorFromLanding} />;
+  }
+
+  const workspaceColumns = `${leftPaneOpen ? '256px' : '0px'} 1fr ${
+    rightPaneOpen ? '340px' : '0px'
+  }`;
+
   return (
     <div className="app-shell">
       <header className="topbar">
         <div className="topbar-left">
-          <div className="brand">
+          <button
+            type="button"
+            className="icon-btn pane-toggle-btn"
+            onClick={() => setLeftPaneOpen((o) => !o)}
+            title={leftPaneOpen ? 'Collapse outline pane' : 'Expand outline pane'}
+            aria-label={leftPaneOpen ? 'Collapse outline pane' : 'Expand outline pane'}
+          >
+            {leftPaneOpen ? (
+              <PanelLeftClose size={16} />
+            ) : (
+              <PanelLeftOpen size={16} />
+            )}
+          </button>
+
+          <button
+            type="button"
+            className="brand brand-btn"
+            onClick={() => {
+              window.location.hash = '';
+              setViewMode('landing');
+            }}
+            title="Back to Glyph home"
+          >
             <img src={iconUrl} alt="" className="brand-icon" />
             <span className="brand-name">Glyph</span>
             <span className="brand-badge">v0.1</span>
-          </div>
+          </button>
 
           <div className="divider" />
 
@@ -711,24 +787,35 @@ export const App: React.FC = () => {
         </div>
 
         <div className="topbar-right">
-          <button
-            type="button"
-            className={`status-pill ${errorCount > 0 ? 'is-err' : 'is-ok'}`}
-            onClick={() => setRightTab('diagnostics')}
-            title="View diagnostics"
-          >
-            {errorCount > 0 ? (
-              <>
-                <AlertCircle size={13} />
+          {errorCount > 0 ? (
+            <button
+              type="button"
+              className="status-err-btn"
+              onClick={() => {
+                setRightPaneOpen(true);
+                setRightTab('diagnostics');
+              }}
+              title={`${errorCount} validation error${errorCount === 1 ? '' : 's'} — click to view Diagnostics`}
+            >
+              <AlertCircle size={14} />
+              <span>
                 {errorCount} error{errorCount === 1 ? '' : 's'}
-              </>
-            ) : (
-              <>
-                <CheckCircle2 size={13} />
-                Valid · {doc.nodes.length}N / {doc.edges.length}E
-              </>
-            )}
-          </button>
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="status-ok-icon"
+              onClick={() => {
+                setRightPaneOpen(true);
+                setRightTab('diagnostics');
+              }}
+              title="Valid Glyph JSON — click to open Diagnostics"
+              aria-label="Valid Glyph JSON"
+            >
+              <CheckCircle2 size={15} />
+            </button>
+          )}
 
           <input
             ref={fileInputRef}
@@ -765,24 +852,53 @@ export const App: React.FC = () => {
             <FileImage size={14} />
             Export SVG
           </button>
+
+          <button
+            type="button"
+            className="icon-btn pane-toggle-btn"
+            onClick={() => setRightPaneOpen((o) => !o)}
+            title={
+              rightPaneOpen
+                ? 'Collapse inspector pane'
+                : 'Expand inspector pane'
+            }
+            aria-label={
+              rightPaneOpen
+                ? 'Collapse inspector pane'
+                : 'Expand inspector pane'
+            }
+          >
+            {rightPaneOpen ? (
+              <PanelRightClose size={16} />
+            ) : (
+              <PanelRightOpen size={16} />
+            )}
+          </button>
         </div>
       </header>
 
-      <main className="workspace">
-        <OutlinePanel
-          doc={doc}
-          selection={selection}
-          settings={settings}
-          onUpdateSettings={handleUpdateSettings}
-          onToggleOrientation={handleToggleOrientation}
-          onSelect={(sel) => {
-            setSelection(sel);
-            if (rightTab === 'diagnostics') setRightTab('inspector');
-          }}
-          onAddNode={handleAddNode}
-          onAddEdge={handleAddEdge}
-          onAddGroup={handleAddGroup}
-        />
+      <main
+        className="workspace"
+        style={{ gridTemplateColumns: workspaceColumns }}
+      >
+        {leftPaneOpen ? (
+          <OutlinePanel
+            doc={doc}
+            selection={selection}
+            settings={settings}
+            onUpdateSettings={handleUpdateSettings}
+            onToggleOrientation={handleToggleOrientation}
+            onSelect={(sel) => {
+              setSelection(sel);
+              if (rightTab === 'diagnostics') setRightTab('inspector');
+            }}
+            onAddNode={handleAddNode}
+            onAddEdge={handleAddEdge}
+            onAddGroup={handleAddGroup}
+          />
+        ) : (
+          <div className="pane-collapsed" />
+        )}
 
         <section className="canvas-pane">
           <DiagramCanvas
@@ -815,18 +931,23 @@ export const App: React.FC = () => {
           />
         </section>
 
-        <InspectorPanel
-          activeTab={rightTab}
-          onTabChange={setRightTab}
-          doc={doc}
-          rawJson={rawJson}
-          diagnostics={diagnostics}
-          selection={selection}
-          onRawJsonChange={handleRawJsonChange}
-          onFormatJson={handleFormatJson}
-          onUpdateDocument={handleUpdateDocument}
-          onSelect={setSelection}
-        />
+        {rightPaneOpen ? (
+          <InspectorPanel
+            activeTab={rightTab}
+            onTabChange={setRightTab}
+            doc={doc}
+            rawJson={rawJson}
+            diagnostics={diagnostics}
+            selection={selection}
+            onRawJsonChange={handleRawJsonChange}
+            onFormatJson={handleFormatJson}
+            onRevertJson={handleRevertJson}
+            onUpdateDocument={handleUpdateDocument}
+            onSelect={setSelection}
+          />
+        ) : (
+          <div className="pane-collapsed" />
+        )}
       </main>
 
       {pendingDirection && (

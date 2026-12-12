@@ -37,6 +37,7 @@ interface InspectorPanelProps {
   selection: Selection;
   onRawJsonChange: (text: string) => void;
   onFormatJson: () => void;
+  onRevertJson: () => void;
   onUpdateDocument: (updater: (doc: GlyphDocument) => GlyphDocument) => void;
   onSelect: (selection: Selection) => void;
 }
@@ -105,6 +106,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   selection,
   onRawJsonChange,
   onFormatJson,
+  onRevertJson,
   onUpdateDocument,
   onSelect,
 }) => {
@@ -945,32 +947,53 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               </small>
             </div>
           ) : (
-            <ul className="diag-list">
-              {diagnostics.map((d, idx) => (
-                <li
-                  key={`${d.path}-${idx}`}
-                  className={`diag-item is-${d.severity}`}
-                >
-                  {d.severity === 'error' ? (
-                    <AlertCircle size={15} className="diag-err-icon" />
-                  ) : (
-                    <AlertTriangle size={15} className="diag-warn-icon" />
-                  )}
-                  <div className="diag-body">
-                    <div className="diag-meta">
-                      <code>{d.path}</code>
-                      {d.line !== undefined && (
-                        <span>
-                          line {d.line}
-                          {d.column !== undefined ? `:${d.column}` : ''}
-                        </span>
-                      )}
+            <div className="diag-stack">
+              {errorCount > 0 && (
+                <div className="diag-actions-bar">
+                  <button
+                    type="button"
+                    className="mini-btn"
+                    onClick={() => onTabChange('json')}
+                  >
+                    <Code2 size={12} />
+                    Fix in JSON
+                  </button>
+                  <button
+                    type="button"
+                    className="mini-btn"
+                    onClick={onRevertJson}
+                  >
+                    Revert to last valid
+                  </button>
+                </div>
+              )}
+              <ul className="diag-list">
+                {diagnostics.map((d, idx) => (
+                  <li
+                    key={`${d.path}-${idx}`}
+                    className={`diag-item is-${d.severity}`}
+                  >
+                    {d.severity === 'error' ? (
+                      <AlertCircle size={15} className="diag-err-icon" />
+                    ) : (
+                      <AlertTriangle size={15} className="diag-warn-icon" />
+                    )}
+                    <div className="diag-body">
+                      <div className="diag-meta">
+                        <code>{d.path}</code>
+                        {d.line !== undefined && (
+                          <span>
+                            line {d.line}
+                            {d.column !== undefined ? `:${d.column}` : ''}
+                          </span>
+                        )}
+                      </div>
+                      <p>{d.message}</p>
                     </div>
-                    <p>{d.message}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </div>
       )}
