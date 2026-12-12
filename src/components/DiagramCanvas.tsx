@@ -5,7 +5,6 @@ import {
   Maximize2,
   Minus,
   MousePointer2,
-  Pencil,
   Pin,
   Plus,
   Redo2,
@@ -920,11 +919,30 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
           onClick={onToggleSketch}
           title={
             isSketch
-              ? 'Switch to Clean style'
-              : 'Switch to Sketchy (Excalidraw) style'
+              ? 'Line quality: Sketchy (click for Clean)'
+              : 'Line quality: Clean (click for Sketchy)'
           }
+          aria-label="Toggle line quality between Clean and Sketchy"
         >
-          <Pencil size={14} />
+          {isSketch ? (
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="M 1.5 9.5 C 3.5 4.5, 5.5 13, 8 8 C 10.2 3.8, 12.2 12, 14.5 6.8"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+              />
+            </svg>
+          ) : (
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="M 2 8 L 14 8"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+              />
+            </svg>
+          )}
         </button>
       </div>
 
