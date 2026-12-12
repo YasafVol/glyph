@@ -2,10 +2,10 @@ import React, { useRef, useState } from 'react';
 import {
   ArrowRight,
   Braces,
-  Download,
   GitBranch,
   Layers,
   Pencil,
+  Plus,
   RotateCcw,
   ShieldCheck,
   Sparkles,
@@ -25,6 +25,78 @@ const GitHubIcon: React.FC<{ size?: number }> = ({ size = 15 }) => (
     <path d="M12 0.297C5.37 0.297 0 5.67 0 12.297c0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
   </svg>
 );
+
+const ExampleThumbnail: React.FC<{ presetKey: string }> = ({ presetKey }) => {
+  switch (presetKey) {
+    case 'flowchart-basic':
+      return (
+        <svg viewBox="0 0 240 112" className="ex-thumb-svg" aria-hidden="true">
+          <path d="M 120 26 L 120 38 M 120 56 L 120 68 M 142 78 L 176 78 L 176 92 M 98 78 L 64 78 L 64 92" fill="none" stroke="#94a3b8" strokeWidth="1.5" />
+          <path d="M 48 92 L 48 47 L 94 47" fill="none" stroke="#94a3b8" strokeWidth="1.3" strokeDasharray="4 3" />
+          <rect x="92" y="8" width="56" height="18" rx="9" fill="#ecfdf5" stroke="#10b981" strokeWidth="1.5" />
+          <rect x="94" y="38" width="52" height="18" rx="4" fill="#ffffff" stroke="#64748b" strokeWidth="1.4" />
+          <polygon points="120,66 144,78 120,90 96,78" fill="#eff6ff" stroke="#3b82f6" strokeWidth="1.4" />
+          <rect x="38" y="92" width="52" height="14" rx="4" fill="#ffffff" stroke="#64748b" strokeWidth="1.3" />
+          <rect x="150" y="92" width="54" height="14" rx="7" fill="#fef2f2" stroke="#ef4444" strokeWidth="1.4" />
+        </svg>
+      );
+    case 'agent-workflow':
+      return (
+        <svg viewBox="0 0 240 112" className="ex-thumb-svg" aria-hidden="true">
+          <rect x="56" y="32" width="128" height="62" rx="6" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.3" strokeDasharray="4 3" />
+          <path d="M 44 64 L 66 64 M 102 64 L 114 64 M 148 64 L 158 64 M 176 64 L 194 64" fill="none" stroke="#94a3b8" strokeWidth="1.5" />
+          <path d="M 167 52 L 167 42 L 84 42 L 84 54" fill="none" stroke="#94a3b8" strokeWidth="1.3" strokeDasharray="4 3" />
+          <polygon points="14,55 44,55 39,73 9,73" fill="#f5f3ff" stroke="#8b5cf6" strokeWidth="1.4" />
+          <rect x="66" y="54" width="36" height="20" rx="4" fill="#ffffff" stroke="#64748b" strokeWidth="1.4" />
+          <rect x="114" y="54" width="34" height="20" rx="4" fill="#ffffff" stroke="#64748b" strokeWidth="1.4" />
+          <polygon points="167,52 178,64 167,76 156,64" fill="#eff6ff" stroke="#3b82f6" strokeWidth="1.4" />
+          <rect x="194" y="55" width="36" height="18" rx="9" fill="#fef2f2" stroke="#ef4444" strokeWidth="1.4" />
+          <rect x="96" y="10" width="48" height="15" rx="3" fill="#fffbeb" stroke="#f59e0b" strokeWidth="1.3" strokeDasharray="3 2" />
+        </svg>
+      );
+    case 'tcp-state-machine':
+      return (
+        <svg viewBox="0 0 240 112" className="ex-thumb-svg" aria-hidden="true">
+          <path d="M 102 22 L 78 36 M 138 22 L 162 36 M 78 52 L 108 66 M 162 52 L 132 66 M 120 82 L 120 92" fill="none" stroke="#94a3b8" strokeWidth="1.4" />
+          <path d="M 98 98 L 36 98 L 36 16 L 96 16" fill="none" stroke="#94a3b8" strokeWidth="1.3" strokeDasharray="4 3" />
+          <rect x="96" y="8" width="48" height="16" rx="8" fill="#ecfdf5" stroke="#10b981" strokeWidth="1.5" />
+          <rect x="54" y="36" width="48" height="16" rx="4" fill="#ffffff" stroke="#64748b" strokeWidth="1.3" />
+          <rect x="138" y="36" width="48" height="16" rx="4" fill="#ffffff" stroke="#64748b" strokeWidth="1.3" />
+          <polygon points="120,60 144,72 120,84 96,72" fill="#eff6ff" stroke="#3b82f6" strokeWidth="1.4" />
+          <rect x="96" y="92" width="48" height="14" rx="7" fill="#fef2f2" stroke="#ef4444" strokeWidth="1.4" />
+        </svg>
+      );
+    case 'web-architecture':
+      return (
+        <svg viewBox="0 0 240 112" className="ex-thumb-svg" aria-hidden="true">
+          <rect x="44" y="22" width="54" height="68" rx="6" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.2" strokeDasharray="3 2" />
+          <rect x="108" y="22" width="52" height="68" rx="6" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.2" strokeDasharray="3 2" />
+          <rect x="170" y="16" width="58" height="80" rx="6" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.2" strokeDasharray="3 2" />
+          <path d="M 36 56 L 52 56 M 90 56 L 116 56 M 152 44 L 180 34 M 152 56 L 180 56 M 152 68 L 180 78" fill="none" stroke="#94a3b8" strokeWidth="1.4" />
+          <polygon points="10,48 36,48 32,64 6,64" fill="#f5f3ff" stroke="#8b5cf6" strokeWidth="1.3" />
+          <rect x="52" y="46" width="38" height="20" rx="4" fill="#ffffff" stroke="#64748b" strokeWidth="1.3" />
+          <rect x="116" y="34" width="36" height="16" rx="4" fill="#ffffff" stroke="#64748b" strokeWidth="1.3" />
+          <rect x="116" y="60" width="36" height="16" rx="4" fill="#ffffff" stroke="#64748b" strokeWidth="1.3" />
+          <rect x="180" y="26" width="38" height="15" rx="4" fill="#ffffff" stroke="#64748b" strokeWidth="1.3" />
+          <rect x="180" y="48" width="38" height="15" rx="4" fill="#ffffff" stroke="#64748b" strokeWidth="1.3" />
+          <rect x="180" y="70" width="38" height="15" rx="4" fill="#f5f3ff" stroke="#8b5cf6" strokeWidth="1.3" />
+        </svg>
+      );
+    case 'konigsberg-bridges':
+    default:
+      return (
+        <svg viewBox="0 0 240 112" className="ex-thumb-svg" aria-hidden="true">
+          <path d="M 52 46 L 52 24 L 94 24 M 68 48 L 68 32 L 94 32" fill="none" stroke="#94a3b8" strokeWidth="1.4" />
+          <path d="M 52 68 L 52 92 L 94 92 M 68 66 L 68 84 L 94 84" fill="none" stroke="#94a3b8" strokeWidth="1.4" />
+          <path d="M 86 57 L 154 57 M 146 28 L 180 28 L 180 46 M 146 88 L 180 88 L 180 68" fill="none" stroke="#94a3b8" strokeWidth="1.4" />
+          <rect x="94" y="18" width="52" height="18" rx="4" fill="#ffffff" stroke="#64748b" strokeWidth="1.4" />
+          <polygon points="58,42 86,57 58,72 30,57" fill="#eff6ff" stroke="#3b82f6" strokeWidth="1.5" />
+          <rect x="154" y="47" width="52" height="20" rx="4" fill="#ffffff" stroke="#64748b" strokeWidth="1.4" />
+          <rect x="94" y="78" width="52" height="18" rx="4" fill="#ffffff" stroke="#64748b" strokeWidth="1.4" />
+        </svg>
+      );
+  }
+};
 
 interface LandingPageProps {
   onOpenEditor: (presetKey?: string) => void;
@@ -120,7 +192,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenEditor }) => {
 
   const retryStart = { x: Math.round(done.x + done.width / 2), y: done.y };
   const retryEnd = { x: Math.round(plan.x + plan.width / 2), y: plan.y };
-  // Compute Bezier control point Q so the curve passes directly through retryBend at t=0.5
   const retryCtrl = {
     x: Math.round(2 * retryBend.x - 0.5 * (retryStart.x + retryEnd.x)),
     y: Math.round(2 * retryBend.y - 0.5 * (retryStart.y + retryEnd.y)),
@@ -231,7 +302,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenEditor }) => {
                   ?.scrollIntoView({ behavior: 'smooth' });
               }}
             >
-              Browse 5 Famous Examples
+              Browse Examples
             </button>
           </div>
         </section>
@@ -330,7 +401,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenEditor }) => {
                   </marker>
                 </defs>
 
-                {/* Retry dashed curved edge */}
                 <path
                   d={e3Path}
                   fill="none"
@@ -364,7 +434,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenEditor }) => {
                   Retry
                 </text>
 
-                {/* Draggable bend handle on Retry edge */}
                 <circle
                   cx={retryBend.x}
                   cy={retryBend.y}
@@ -383,7 +452,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenEditor }) => {
                   <title>Drag to bend Retry edge</title>
                 </circle>
 
-                {/* Forward edges */}
                 <path
                   d={e1Path}
                   fill="none"
@@ -399,7 +467,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenEditor }) => {
                   markerEnd="url(#lp-arrow)"
                 />
 
-                {/* Interactive Nodes */}
                 {nodes.map((n) => {
                   const isActive = activeId === n.id;
                   return (
@@ -479,86 +546,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenEditor }) => {
           </div>
         </section>
 
-        {/* Benefits Grid */}
-        <section className="benefits">
-          <h2 className="section-heading">Why Glyph?</h2>
-          <div className="benefits-grid">
-            <article className="benefit-card">
-              <div className="benefit-icon">
-                <GitBranch size={18} />
-              </div>
-              <h3>Git-Reviewable Source of Truth</h3>
-              <p>
-                Every diagram is a clean, versioned JSON graph with stable IDs.
-                Auto-layout coordinates stay ephemeral—only user-pinned nodes
-                and manual bends are persisted.
-              </p>
-            </article>
-
-            <article className="benefit-card">
-              <div className="benefit-icon">
-                <Pencil size={18} />
-              </div>
-              <h3>Excalidraw Feel, Structured Core</h3>
-              <p>
-                Place nodes, resize boxes, drag from anchor dots to connect
-                edges, double-click labels to edit inline, and toggle between
-                Clean and hand-drawn Sketchy mode.
-              </p>
-            </article>
-
-            <article className="benefit-card">
-              <div className="benefit-icon">
-                <Waypoints size={18} />
-              </div>
-              <h3>Smart Routing &amp; Manual Control</h3>
-              <p>
-                Deterministic ELK layout with rounded orthogonal or curved
-                Bezier paths, obstacle avoidance, 4-way Exit/Entry side pickers,
-                and draggable bend waypoints.
-              </p>
-            </article>
-
-            <article className="benefit-card">
-              <div className="benefit-icon">
-                <ShieldCheck size={18} />
-              </div>
-              <h3>Crash-Proof Live Validation</h3>
-              <p>
-                Edit raw JSON freely without breaking the app. Syntax and
-                semantic errors surface with exact paths while the canvas keeps
-                your last valid diagram visible.
-              </p>
-            </article>
-
-            <article className="benefit-card">
-              <div className="benefit-icon">
-                <Layers size={18} />
-              </div>
-              <h3>Orientation Flip Without Chaos</h3>
-              <p>
-                Switch between Top→Bottom and Left→Right in one click—and choose
-                whether to preserve your pinned node placements or start fresh.
-              </p>
-            </article>
-
-            <article className="benefit-card">
-              <div className="benefit-icon">
-                <Download size={18} />
-              </div>
-              <h3>Zero Lock-In, 100% Client-Side</h3>
-              <p>
-                Runs entirely in your browser with no account required. Import
-                and download lossless <code>.glyph.json</code> files or export
-                crisp standalone SVGs anytime.
-              </p>
-            </article>
-          </div>
-        </section>
-
-        {/* Starter Examples */}
+        {/* Visual Examples Gallery (promoted right under the demo!) */}
         <section id="examples" className="examples-section">
-          <h2 className="section-heading">Explore 5 Canonical Examples</h2>
+          <div className="section-head">
+            <span className="section-eyebrow">Examples</span>
+            <h2 className="section-heading">Start from a real diagram</h2>
+            <p className="section-sub">
+              Click any graph to open it live in the editor—inspect its JSON,
+              flip orientation, drag nodes, or switch to sketchy mode.
+            </p>
+          </div>
+
           <div className="examples-grid">
             {EXAMPLE_PRESETS.map((preset) => (
               <button
@@ -567,24 +565,111 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenEditor }) => {
                 className="example-card"
                 onClick={() => onOpenEditor(preset.key)}
               >
-                <div className="example-card-top">
-                  <strong>{preset.name}</strong>
-                  <ArrowRight size={15} />
+                <div className="example-thumb">
+                  <ExampleThumbnail presetKey={preset.key} />
                 </div>
-                <span>{preset.description}</span>
+                <div className="example-body">
+                  <div className="example-meta">
+                    <span className="example-type-pill">
+                      {preset.document.type ?? 'flowchart'}
+                    </span>
+                    <span className="example-counts">
+                      {preset.document.nodes.length} nodes ·{' '}
+                      {preset.document.edges.length} edges
+                    </span>
+                  </div>
+                  <div className="example-card-top">
+                    <strong>{preset.name}</strong>
+                    <ArrowRight size={14} className="example-arrow" />
+                  </div>
+                  <p>{preset.description}</p>
+                </div>
               </button>
             ))}
+
             <button
               type="button"
-              className="example-card"
+              className="example-card is-blank"
               onClick={() => onOpenEditor('__new__')}
             >
-              <div className="example-card-top">
-                <strong>Blank Starter</strong>
-                <ArrowRight size={15} />
+              <div className="example-blank-icon">
+                <Plus size={22} />
               </div>
-              <span>Start from a clean 3-node flowchart</span>
+              <div className="example-body" style={{ textAlign: 'center' }}>
+                <strong>Blank Canvas</strong>
+                <p>Start fresh from a minimal 3-node flowchart</p>
+              </div>
             </button>
+          </div>
+        </section>
+
+        {/* Core Pillars (crisp 2x2) */}
+        <section className="benefits">
+          <div className="section-head">
+            <span className="section-eyebrow">Architecture</span>
+            <h2 className="section-heading">Built for humans, AI, and Git</h2>
+          </div>
+
+          <div className="pillars-grid">
+            <article className="pillar-card">
+              <div className="pillar-top">
+                <div className="benefit-icon">
+                  <GitBranch size={17} />
+                </div>
+                <span className="pillar-tag">Canonical JSON AST</span>
+              </div>
+              <h3>Clean diffs, stable IDs</h3>
+              <p>
+                Auto-layout coordinates stay ephemeral—only user-pinned
+                positions, explicit sizes, and manual waypoints are persisted in
+                your <code>.glyph.json</code> file.
+              </p>
+            </article>
+
+            <article className="pillar-card">
+              <div className="pillar-top">
+                <div className="benefit-icon">
+                  <Pencil size={17} />
+                </div>
+                <span className="pillar-tag">Canvas + RoughJS</span>
+              </div>
+              <h3>Direct drawing without chaos</h3>
+              <p>
+                Place and resize nodes, drag from cardinal dots to wire edges,
+                double-click labels inline, and toggle Clean vs. hand-drawn
+                Sketchy mode (including in SVG export).
+              </p>
+            </article>
+
+            <article className="pillar-card">
+              <div className="pillar-top">
+                <div className="benefit-icon">
+                  <Waypoints size={17} />
+                </div>
+                <span className="pillar-tag">Deterministic ELK</span>
+              </div>
+              <h3>Smart paths &amp; manual bends</h3>
+              <p>
+                Rounded orthogonal or curved Bezier routing, obstacle avoidance,
+                shared-side anchor fanning, 4-way side pickers, and one-click
+                orientation flips that respect pinned nodes.
+              </p>
+            </article>
+
+            <article className="pillar-card">
+              <div className="pillar-top">
+                <div className="benefit-icon">
+                  <ShieldCheck size={17} />
+                </div>
+                <span className="pillar-tag">100% Client-Side</span>
+              </div>
+              <h3>Crash-proof &amp; zero lock-in</h3>
+              <p>
+                Live schema and semantic diagnostics surface exact JSON paths
+                while preserving your last valid canvas. No accounts, no
+                servers—just lossless JSON and standalone SVG.
+              </p>
+            </article>
           </div>
         </section>
       </main>
