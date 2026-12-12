@@ -1,10 +1,20 @@
 import type {
+  EdgeRoutingStyle,
   GlyphDocument,
   LayoutResult,
   NodeKind,
   Point,
+  PortSide,
   PositionedNode,
+  RenderStyle,
+  RoutedEdge,
 } from '../model/types';
+import {
+  buildRoughEdgePaths,
+  buildRoughGroupPaths,
+  buildRoughNodePaths,
+  type RoughPathSpec,
+} from './roughRenderer';
 
 function escapeXml(text: string): string {
   return text
@@ -22,6 +32,107 @@ export function pointsToSvgPath(points: Point[]): string {
   return `M ${Math.round(first.x)} ${Math.round(first.y)} ${rest
     .map((p) => `L ${Math.round(p.x)} ${Math.round(p.y)}`)
     .join(' ')}`;
+}
+
+export function pointsToRoundedPath(points: Point[], radius = 10): string {
+  if (points.length <= 2) return pointsToSvgPath(points);
+
+  const parts: string[] = [`M ${Math.round(points[0].x)} ${Math.round(points[0].y)}`];
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const prev = points[i - 1];
+    const curr = points[i];
+    const next = points[i + 1];
+
+    const v1x = curr.x - prev.x;
+    const v1y = curr.y - prev.y;
+    const v2x = next.x - curr.x;
+    const v2y = next.y - curr.y;
+
+    const len1 = Math.hypot(v1x, v1y);
+    const len2 = Math.hypot(v2x, v2y);
+
+    if (len1 < 1 || len2 < 1) {
+      parts.push(`L ${Math.round(curr.x)} ${Math.round(curr.y)}`);
+      continue;
+    }
+
+    const r = Math.min(radius, len1 / 2, len2 / 2);
+    const p1x = curr.x - (v1x / len1) * r;
+    const p1y = curr.y - (v1y / len1) * r;
+    const p2x = curr.x + (v2x / len2) * r;
+    const p2y = curr.y + (v2y / len2) * r;
+
+    parts.push(`L ${p1x.toFixed(1)} ${p1y.toFixed(1)}`);
+    parts.push(`Q ${curr.x.toFixed(1)} ${curr.y.toFixed(1)} ${p2x.toFixed(1)} ${p2y.toFixed(1)}`);
+  }
+
+  const last = points[points.length - 1];
+  parts.push(`L ${Math.round(last.x)} ${Math.round(last.y)}`);
+  return parts.join(' ');
+}
+
+function sideNormal(side: PortSide): Point {
+  switch (side) {
+    case 'north':
+      return { x: 0, y: -1 };
+    case 'south':
+      return { x: 0, y: 1 };
+    case 'west':
+      return { x: -1, y: 0 };
+    case 'east':
+      return { x: 1, y: 0 };
+  }
+}
+
+export function pointsToCurvedPath(
+  points: Point[],
+  sourceSide: PortSide,
+  targetSide: PortSide,
+  hasWaypoints = false,
+): string {
+  if (points.length < 2) return pointsToSvgPath(points);
+
+  if (!hasWaypoints) {
+    const start = points[0];
+    const end = points[points.length - 1];
+    const dist = Math.hypot(end.x - start.x, end.y - start.y);
+    const handle = Math.min(130, Math.max(38, dist * 0.4));
+    const n1 = sideNormal(sourceSide);
+    const n2 = sideNormal(targetSide);
+    const c1 = { x: start.x + n1.x * handle, y: start.y + n1.y * handle };
+    const c2 = { x: end.x + n2.x * handle, y: end.y + n2.y * handle };
+    return `M ${start.x.toFixed(1)} ${start.y.toFixed(1)} C ${c1.x.toFixed(1)} ${c1.y.toFixed(1)}, ${c2.x.toFixed(1)} ${c2.y.toFixed(1)}, ${end.x.toFixed(1)} ${end.y.toFixed(1)}`;
+  }
+
+  // Smooth quadratic midpoint spline through user waypoints
+  const parts: string[] = [`M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`];
+  if (points.length === 2) {
+    parts.push(`L ${points[1].x.toFixed(1)} ${points[1].y.toFixed(1)}`);
+    return parts.join(' ');
+  }
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const curr = points[i];
+    const next = points[i + 1];
+    const midX = (curr.x + next.x) / 2;
+    const midY = (curr.y + next.y) / 2;
+    parts.push(
+      `Q ${curr.x.toFixed(1)} ${curr.y.toFixed(1)} ${midX.toFixed(1)} ${midY.toFixed(1)}`,
+    );
+  }
+  const last = points[points.length - 1];
+  parts.push(`L ${last.x.toFixed(1)} ${last.y.toFixed(1)}`);
+  return parts.join(' ');
+}
+
+export function buildEdgePath(
+  re: RoutedEdge,
+  routing: EdgeRoutingStyle = 'orthogonal',
+): string {
+  const hasWaypoints = Boolean(re.edge.waypoints && re.edge.waypoints.length > 0);
+  if (routing === 'curved') {
+    return pointsToCurvedPath(re.points, re.sourceSide, re.targetSide, hasWaypoints);
+  }
+  return pointsToRoundedPath(re.points, 10);
 }
 
 export function getNodePalette(kind: NodeKind = 'process'): {
@@ -46,12 +157,28 @@ export function getNodePalette(kind: NodeKind = 'process'): {
   }
 }
 
-function renderNodeShapeXml(pn: PositionedNode): string {
+function roughSpecsToXml(specs: RoughPathSpec[]): string {
+  return specs
+    .map(
+      (s) =>
+        `<path d="${escapeXml(s.d)}" fill="${escapeXml(s.fill)}" stroke="${escapeXml(s.stroke)}" stroke-width="${s.strokeWidth}"${s.strokeDasharray ? ` stroke-dasharray="${s.strokeDasharray}"` : ''} />`,
+    )
+    .join('\n    ');
+}
+
+function renderNodeShapeXml(
+  pn: PositionedNode,
+  renderStyle: RenderStyle,
+): string {
   const kind = pn.node.kind ?? 'process';
   const palette = getNodePalette(kind);
   const fill = pn.node.style?.fill ?? palette.fill;
   const stroke = pn.node.style?.stroke ?? palette.stroke;
   const { x, y, width, height } = pn;
+
+  if (renderStyle === 'sketch') {
+    return roughSpecsToXml(buildRoughNodePaths(pn, fill, stroke, 1.6, false));
+  }
 
   if (kind === 'decision') {
     const cx = x + width / 2;
@@ -74,10 +201,23 @@ function renderNodeShapeXml(pn: PositionedNode): string {
   return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="8" fill="${escapeXml(fill)}" stroke="${escapeXml(stroke)}" stroke-width="1.6" />`;
 }
 
+export interface SvgExportOptions {
+  renderStyle?: RenderStyle;
+  edgeRouting?: EdgeRoutingStyle;
+}
+
 export function buildStandaloneSvg(
   doc: GlyphDocument,
   layout: LayoutResult,
+  options: SvgExportOptions = {},
 ): string {
+  const renderStyle = options.renderStyle ?? 'clean';
+  const edgeRouting = options.edgeRouting ?? doc.layout?.edgeRouting ?? 'orthogonal';
+  const fontFamily =
+    renderStyle === 'sketch'
+      ? "'Comic Sans MS', 'Bradley Hand', 'Segoe Print', cursive, sans-serif"
+      : 'system-ui, -apple-system, sans-serif';
+
   let minX = 0;
   let minY = 0;
   let maxX = layout.width;
@@ -104,30 +244,45 @@ export function buildStandaloneSvg(
   const vbH = Math.max(160, maxY - minY);
 
   const groupsXml = layout.groups
-    .map(
-      (g) => `  <g data-group-id="${escapeXml(g.id)}">
-    <rect x="${g.x}" y="${g.y}" width="${g.width}" height="${g.height}" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4" stroke-dasharray="4 3" />
-    <text x="${g.x + 12}" y="${g.y + 20}" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#475569">${escapeXml(g.group.label)}</text>
-  </g>`,
-    )
+    .map((g) => {
+      const boxXml =
+        renderStyle === 'sketch'
+          ? roughSpecsToXml(
+              buildRoughGroupPaths(g.id, g.x, g.y, g.width, g.height, '#94a3b8', 1.4),
+            )
+          : `<rect x="${g.x}" y="${g.y}" width="${g.width}" height="${g.height}" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4" stroke-dasharray="4 3" />`;
+      return `  <g data-group-id="${escapeXml(g.id)}">
+    ${boxXml}
+    <text x="${g.x + 12}" y="${g.y + 20}" font-family="${fontFamily}" font-size="11" font-weight="600" fill="#475569">${escapeXml(g.group.label)}</text>
+  </g>`;
+    })
     .join('\n');
 
   const edgesXml = layout.edges
     .map((re) => {
-      const d = pointsToSvgPath(re.points);
+      const d = buildEdgePath(re, edgeRouting);
       const dash =
         re.edge.kind === 'dashed'
-          ? ' stroke-dasharray="6 4"'
+          ? '6 4'
           : re.edge.kind === 'dotted'
-            ? ' stroke-dasharray="2 4"'
-            : '';
+            ? '2 4'
+            : undefined;
+      const edgePathXml =
+        renderStyle === 'sketch'
+          ? buildRoughEdgePaths(re.id, d, '#64748b', 1.6, dash)
+              .map(
+                (s, idx, arr) =>
+                  `<path d="${escapeXml(s.d)}" fill="none" stroke="${escapeXml(s.stroke)}" stroke-width="${s.strokeWidth}"${s.strokeDasharray ? ` stroke-dasharray="${s.strokeDasharray}"` : ''}${idx === arr.length - 1 ? ' marker-end="url(#glyph-arrow)"' : ''} />`,
+              )
+              .join('\n    ')
+          : `<path d="${d}" fill="none" stroke="#64748b" stroke-width="1.6"${dash ? ` stroke-dasharray="${dash}"` : ''} marker-end="url(#glyph-arrow)" />`;
       const labelXml =
         re.edge.label && re.labelPosition
           ? `\n    <rect x="${Math.round(re.labelPosition.x - (re.edge.label.length * 3.8 + 8))}" y="${Math.round(re.labelPosition.y - 10)}" width="${Math.round(re.edge.label.length * 7.6 + 16)}" height="20" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
-    <text x="${Math.round(re.labelPosition.x)}" y="${Math.round(re.labelPosition.y + 4)}" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="500" fill="#334155">${escapeXml(re.edge.label)}</text>`
+    <text x="${Math.round(re.labelPosition.x)}" y="${Math.round(re.labelPosition.y + 4)}" text-anchor="middle" font-family="${fontFamily}" font-size="11" font-weight="500" fill="#334155">${escapeXml(re.edge.label)}</text>`
           : '';
       return `  <g data-edge-id="${escapeXml(re.id)}">
-    <path d="${d}" fill="none" stroke="#64748b" stroke-width="1.6"${dash} marker-end="url(#glyph-arrow)" />${labelXml}
+    ${edgePathXml}${labelXml}
   </g>`;
     })
     .join('\n');
@@ -139,8 +294,8 @@ export function buildStandaloneSvg(
       const cx = Math.round(pn.x + pn.width / 2);
       const cy = Math.round(pn.y + pn.height / 2 + 4);
       return `  <g data-node-id="${escapeXml(pn.id)}">
-    ${renderNodeShapeXml(pn)}
-    <text x="${cx}" y="${cy}" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="${escapeXml(textColor)}">${escapeXml(pn.node.label)}</text>
+    ${renderNodeShapeXml(pn, renderStyle)}
+    <text x="${cx}" y="${cy}" text-anchor="middle" font-family="${fontFamily}" font-size="12.5" font-weight="600" fill="${escapeXml(textColor)}">${escapeXml(pn.node.label)}</text>
   </g>`;
     })
     .join('\n');

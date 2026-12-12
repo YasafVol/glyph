@@ -228,6 +228,40 @@ export const OutlinePanel: React.FC<OutlinePanelProps> = ({
                 </button>
               </div>
 
+              <div className="settings-row">
+                <span>Visual style</span>
+                <button
+                  type="button"
+                  className="mini-btn settings-orient-btn"
+                  onClick={() =>
+                    onUpdateSettings({
+                      renderStyle:
+                        settings.renderStyle === 'sketch' ? 'clean' : 'sketch',
+                    })
+                  }
+                >
+                  {settings.renderStyle === 'sketch' ? 'Sketch' : 'Clean'}
+                </button>
+              </div>
+
+              <div className="settings-row">
+                <span>Edge path</span>
+                <button
+                  type="button"
+                  className="mini-btn settings-orient-btn"
+                  onClick={() =>
+                    onUpdateSettings({
+                      edgeRouting:
+                        settings.edgeRouting === 'curved'
+                          ? 'orthogonal'
+                          : 'curved',
+                    })
+                  }
+                >
+                  {settings.edgeRouting === 'curved' ? 'Curved' : 'Rounded'}
+                </button>
+              </div>
+
               <label className="settings-toggle">
                 <span>XY Rulers &amp; Coordinates</span>
                 <input

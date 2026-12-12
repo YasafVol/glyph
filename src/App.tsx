@@ -23,6 +23,7 @@ import type {
   GlyphDocument,
   LayoutDirection,
   LayoutResult,
+  NodeKind,
   Point,
   PortSide,
   Selection,
@@ -43,6 +44,8 @@ const DEFAULT_SETTINGS: EditorSettings = {
   showMinimap: true,
   fanSharedAnchors: true,
   edgeEndpointDrag: true,
+  renderStyle: 'clean',
+  edgeRouting: 'orthogonal',
 };
 
 function loadInitialSettings(): EditorSettings {
@@ -105,6 +108,8 @@ export const App: React.FC = () => {
   const [settings, setSettings] = useState<EditorSettings>(() =>
     loadInitialSettings(),
   );
+  const [undoStack, setUndoStack] = useState<GlyphDocument[]>([]);
+  const [redoStack, setRedoStack] = useState<GlyphDocument[]>([]);
   const [pendingDirection, setPendingDirection] =
     useState<LayoutDirection | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -195,6 +200,8 @@ export const App: React.FC = () => {
         const check = validateDocumentObject(candidate);
         setDiagnostics(check.diagnostics);
         if (check.ok) {
+          setUndoStack((stack) => [...stack.slice(-49), prev]);
+          setRedoStack([]);
           setRawJson(serializeDocument(check.document));
           return check.document;
         }
@@ -203,6 +210,94 @@ export const App: React.FC = () => {
     },
     [],
   );
+
+  const handleUndo = useCallback(() => {
+    setUndoStack((stack) => {
+      if (stack.length === 0) return stack;
+      const previous = stack[stack.length - 1];
+      setRedoStack((r) => [...r.slice(-49), doc]);
+      setDoc(previous);
+      setRawJson(serializeDocument(previous));
+      setDiagnostics([]);
+      return stack.slice(0, -1);
+    });
+  }, [doc]);
+
+  const handleRedo = useCallback(() => {
+    setRedoStack((stack) => {
+      if (stack.length === 0) return stack;
+      const next = stack[stack.length - 1];
+      setUndoStack((u) => [...u.slice(-49), doc]);
+      setDoc(next);
+      setRawJson(serializeDocument(next));
+      setDiagnostics([]);
+      return stack.slice(0, -1);
+    });
+  }, [doc]);
+
+  const handleDeleteSelection = useCallback(() => {
+    if (selection.kind === 'node') {
+      const id = selection.id;
+      handleUpdateDocument((prev) => ({
+        ...prev,
+        nodes: prev.nodes.filter((n) => n.id !== id),
+        edges: prev.edges.filter((e) => e.source !== id && e.target !== id),
+      }));
+      setSelection({ kind: 'document' });
+    } else if (selection.kind === 'edge') {
+      const id = selection.id;
+      handleUpdateDocument((prev) => ({
+        ...prev,
+        edges: prev.edges.filter((e) => e.id !== id),
+      }));
+      setSelection({ kind: 'document' });
+    } else if (selection.kind === 'group') {
+      const id = selection.id;
+      handleUpdateDocument((prev) => ({
+        ...prev,
+        groups: (prev.groups ?? []).filter((g) => g.id !== id),
+        nodes: prev.nodes.map((n) => {
+          if (n.group !== id) return n;
+          const next = { ...n };
+          delete next.group;
+          return next;
+        }),
+      }));
+      setSelection({ kind: 'document' });
+    }
+  }, [handleUpdateDocument, selection]);
+
+  // Global keyboard shortcuts: Undo, Redo, Delete
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        handleRedo();
+        return;
+      }
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (
+          selection.kind === 'node' ||
+          selection.kind === 'edge' ||
+          selection.kind === 'group'
+        ) {
+          e.preventDefault();
+          handleDeleteSelection();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleDeleteSelection, handleRedo, handleUndo, selection.kind]);
 
   const handleRawJsonChange = useCallback((nextText: string) => {
     setRawJson(nextText);
@@ -316,6 +411,116 @@ export const App: React.FC = () => {
     setSettings((prev) => ({ ...prev, ...patch }));
   }, []);
 
+  const handlePlaceNode = useCallback(
+    (kind: NodeKind, position: Point) => {
+      const id = makeUniqueId(
+        kind === 'note' ? 'note' : 'node',
+        doc.nodes.map((n) => n.id),
+      );
+      const labelMap: Record<NodeKind, string> = {
+        process: `Step ${doc.nodes.length + 1}`,
+        decision: 'Condition?',
+        start: 'Start',
+        end: 'End',
+        io: 'Input / Output',
+        note: 'Note',
+      };
+      handleUpdateDocument((prev) => ({
+        ...prev,
+        nodes: [
+          ...prev.nodes,
+          {
+            id,
+            label: labelMap[kind],
+            kind,
+            pinned: true,
+            position: { x: Math.round(position.x), y: Math.round(position.y) },
+          },
+        ],
+      }));
+      setSelection({ kind: 'node', id });
+    },
+    [doc.nodes, handleUpdateDocument],
+  );
+
+  const handleCreateEdge = useCallback(
+    (
+      sourceId: string,
+      targetId: string,
+      sourceSide: PortSide,
+      targetSide: PortSide,
+    ) => {
+      const id = makeUniqueId(
+        'e',
+        doc.edges.map((e) => e.id),
+      );
+      handleUpdateDocument((prev) => ({
+        ...prev,
+        edges: [
+          ...prev.edges,
+          {
+            id,
+            source: sourceId,
+            target: targetId,
+            sourceSide,
+            targetSide,
+          },
+        ],
+      }));
+      setSelection({ kind: 'edge', id });
+    },
+    [doc.edges, handleUpdateDocument],
+  );
+
+  const handleRenameLabel = useCallback(
+    (kind: 'node' | 'edge', id: string, rawLabel: string) => {
+      const trimmed = rawLabel.trim();
+      if (kind === 'node') {
+        if (!trimmed) return;
+        handleUpdateDocument((prev) => ({
+          ...prev,
+          nodes: prev.nodes.map((n) =>
+            n.id === id ? { ...n, label: trimmed } : n,
+          ),
+        }));
+      } else {
+        handleUpdateDocument((prev) => ({
+          ...prev,
+          edges: prev.edges.map((e) => {
+            if (e.id !== id) return e;
+            const next = { ...e };
+            if (trimmed) next.label = trimmed;
+            else delete next.label;
+            return next;
+          }),
+        }));
+      }
+    },
+    [handleUpdateDocument],
+  );
+
+  const handleUpdateEdgeWaypoints = useCallback(
+    (edgeId: string, waypoints: Point[]) => {
+      handleUpdateDocument((prev) => ({
+        ...prev,
+        edges: prev.edges.map((e) => {
+          if (e.id !== edgeId) return e;
+          const next = { ...e };
+          if (waypoints.length > 0) {
+            next.waypoints = waypoints.map((p) => ({
+              x: Math.round(p.x),
+              y: Math.round(p.y),
+            }));
+          } else {
+            delete next.waypoints;
+          }
+          return next;
+        }),
+      }));
+    },
+    [handleUpdateDocument],
+  );
+
   const handleResetLayout = useCallback(() => {
     handleUpdateDocument((prev) => ({
       ...prev,
@@ -398,7 +603,10 @@ export const App: React.FC = () => {
 
   const handleExportSvg = () => {
     if (!layout) return;
-    const svg = buildStandaloneSvg(doc, layout);
+    const svg = buildStandaloneSvg(doc, layout, {
+      renderStyle: settings.renderStyle,
+      edgeRouting: settings.edgeRouting,
+    });
     downloadBlob(svg, `${slugify(doc.title)}.svg`, 'image/svg+xml');
   };
 
@@ -562,11 +770,25 @@ export const App: React.FC = () => {
             settings={settings}
             hasValidationErrors={errorCount > 0}
             fitSignal={fitSignal}
+            canUndo={undoStack.length > 0}
+            canRedo={redoStack.length > 0}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            onToggleSketch={() =>
+              handleUpdateSettings({
+                renderStyle:
+                  settings.renderStyle === 'sketch' ? 'clean' : 'sketch',
+              })
+            }
             onSelect={(sel) => {
               setSelection(sel);
             }}
+            onPlaceNode={handlePlaceNode}
+            onCreateEdge={handleCreateEdge}
+            onRenameLabel={handleRenameLabel}
             onPinNode={handlePinNode}
             onSetEdgeSide={handleSetEdgeSide}
+            onUpdateEdgeWaypoints={handleUpdateEdgeWaypoints}
             onResetLayout={handleResetLayout}
           />
         </section>

@@ -1,14 +1,40 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Maximize2, Minus, Pin, Plus, RotateCcw } from 'lucide-react';
+import {
+  Circle,
+  Diamond,
+  Maximize2,
+  Minus,
+  MousePointer2,
+  Pencil,
+  Pin,
+  Plus,
+  Redo2,
+  RotateCcw,
+  Square,
+  StickyNote,
+  Undo2,
+} from 'lucide-react';
 import type {
   EditorSettings,
   LayoutResult,
+  NodeKind,
   Point,
   PortSide,
   PositionedNode,
   Selection,
 } from '../model/types';
-import { getNodePalette, pointsToSvgPath } from '../render/svgExport';
+import {
+  buildRoughEdgePaths,
+  buildRoughGroupPaths,
+  buildRoughNodePaths,
+} from '../render/roughRenderer';
+import {
+  buildEdgePath,
+  getNodePalette,
+  pointsToSvgPath,
+} from '../render/svgExport';
+
+export type CanvasTool = 'select' | 'process' | 'decision' | 'start' | 'note';
 
 interface DiagramCanvasProps {
   layout: LayoutResult | null;
@@ -16,13 +42,27 @@ interface DiagramCanvasProps {
   settings: EditorSettings;
   hasValidationErrors: boolean;
   fitSignal: number;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
+  onToggleSketch: () => void;
   onSelect: (selection: Selection) => void;
+  onPlaceNode: (kind: NodeKind, position: Point) => void;
+  onCreateEdge: (
+    sourceId: string,
+    targetId: string,
+    sourceSide: PortSide,
+    targetSide: PortSide,
+  ) => void;
+  onRenameLabel: (kind: 'node' | 'edge', id: string, label: string) => void;
   onPinNode: (nodeId: string, position: Point) => void;
   onSetEdgeSide: (
     edgeId: string,
     end: 'source' | 'target',
     side: PortSide,
   ) => void;
+  onUpdateEdgeWaypoints: (edgeId: string, waypoints: Point[]) => void;
   onResetLayout: () => void;
 }
 
@@ -33,7 +73,7 @@ interface ViewTransform {
 }
 
 interface DragState {
-  mode: 'pan' | 'node' | 'edge-end';
+  mode: 'pan' | 'node' | 'edge-end' | 'new-edge' | 'waypoint';
   startClientX: number;
   startClientY: number;
   startViewX: number;
@@ -44,6 +84,9 @@ interface DragState {
   edgeId?: string;
   edgeEnd?: 'source' | 'target';
   anchorNodeId?: string;
+  sourceSide?: PortSide;
+  waypointIndex?: number;
+  baseWaypoints?: Point[];
   moved: boolean;
 }
 
@@ -88,9 +131,18 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
   settings,
   hasValidationErrors,
   fitSignal,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
+  onToggleSketch,
   onSelect,
+  onPlaceNode,
+  onCreateEdge,
+  onRenameLabel,
   onPinNode,
   onSetEdgeSide,
+  onUpdateEdgeWaypoints,
   onResetLayout,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -99,6 +151,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     height: 600,
   });
   const [view, setView] = useState<ViewTransform>({ x: 56, y: 56, scale: 1 });
+  const [tool, setTool] = useState<CanvasTool>('select');
   const [drag, setDrag] = useState<DragState | null>(null);
   const [dragOffset, setDragOffset] = useState<{
     nodeId: string;
@@ -112,11 +165,34 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     side: PortSide;
     cursor: Point;
   } | null>(null);
+  const [newEdgePreview, setNewEdgePreview] = useState<{
+    sourceId: string;
+    sourceSide: PortSide;
+    startPt: Point;
+    cursor: Point;
+    targetId?: string;
+    targetSide?: PortSide;
+  } | null>(null);
+  const [waypointPreview, setWaypointPreview] = useState<{
+    edgeId: string;
+    waypointsSvg: Point[];
+  } | null>(null);
+  const [inlineEdit, setInlineEdit] = useState<{
+    kind: 'node' | 'edge';
+    id: string;
+    value: string;
+    screenX: number;
+    screenY: number;
+  } | null>(null);
   const [cursorWorld, setCursorWorld] = useState<Point | null>(null);
   const [minimapDragging, setMinimapDragging] = useState(false);
 
   const rulerLeft = settings.showRulers ? RULER_LEFT : 0;
   const rulerTop = settings.showRulers ? RULER_TOP : 0;
+  const isSketch = settings.renderStyle === 'sketch';
+  const canvasFont = isSketch
+    ? "'Comic Sans MS', 'Bradley Hand', 'Segoe Print', cursive, sans-serif"
+    : 'inherit';
 
   useEffect(() => {
     const el = containerRef.current;
@@ -163,7 +239,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     const contentW = Math.max(120, maxX - minX);
     const contentH = Math.max(100, maxY - minY);
 
-    const pad = 64;
+    const pad = 68;
     const availW = Math.max(100, rect.width - rulerLeft - pad * 2);
     const availH = Math.max(100, rect.height - rulerTop - pad * 2);
     const scale = Math.min(
@@ -205,6 +281,17 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
 
   const handleCanvasPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (e.button !== 0 && e.button !== 1) return;
+
+    // Click-to-place node when a creation tool is active
+    if (tool !== 'select' && e.button === 0 && containerRef.current) {
+      const rect = containerRef.current.getBoundingClientRect();
+      const svgX = (e.clientX - rect.left - view.x) / view.scale;
+      const svgY = (e.clientY - rect.top - view.y) / view.scale;
+      onPlaceNode(tool, { x: Math.round(svgX - 70), y: Math.round(-(svgY - 26)) });
+      setTool('select');
+      return;
+    }
+
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     setDrag({
       mode: 'pan',
@@ -220,7 +307,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     e: React.PointerEvent<SVGGElement>,
     pn: PositionedNode,
   ) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || tool !== 'select') return;
     e.stopPropagation();
     onSelect({ kind: 'node', id: pn.id });
     setDrag({
@@ -233,6 +320,32 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
       startNodeX: pn.x,
       startNodeY: pn.y,
       moved: false,
+    });
+  };
+
+  const handleAnchorStartNewEdge = (
+    e: React.PointerEvent<SVGCircleElement>,
+    pn: PositionedNode,
+    side: PortSide,
+  ) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const startPt = getCardinalPoints(pn)[side];
+    setDrag({
+      mode: 'new-edge',
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startViewX: view.x,
+      startViewY: view.y,
+      nodeId: pn.id,
+      sourceSide: side,
+      moved: false,
+    });
+    setNewEdgePreview({
+      sourceId: pn.id,
+      sourceSide: side,
+      startPt,
+      cursor: startPt,
     });
   };
 
@@ -255,6 +368,36 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
       anchorNodeId,
       moved: false,
     });
+  };
+
+  const handleWaypointPointerDown = (
+    e: React.PointerEvent<SVGGElement | SVGCircleElement>,
+    edgeId: string,
+    existingWaypointsSvg: Point[],
+    index: number,
+    insertNew: boolean,
+  ) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const base = [...existingWaypointsSvg];
+    if (insertNew && containerRef.current) {
+      const rect = containerRef.current.getBoundingClientRect();
+      const svgX = Math.round((e.clientX - rect.left - view.x) / view.scale);
+      const svgY = Math.round((e.clientY - rect.top - view.y) / view.scale);
+      base.splice(index, 0, { x: svgX, y: svgY });
+    }
+    setDrag({
+      mode: 'waypoint',
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startViewX: view.x,
+      startViewY: view.y,
+      edgeId,
+      waypointIndex: index,
+      baseWaypoints: base,
+      moved: insertNew,
+    });
+    setWaypointPreview({ edgeId, waypointsSvg: base });
   };
 
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -283,9 +426,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
           y: drag.startViewY + dy,
         }));
       }
-      if (!drag.moved && moved) {
-        setDrag({ ...drag, moved: true });
-      }
+      if (!drag.moved && moved) setDrag({ ...drag, moved: true });
       return;
     }
 
@@ -295,9 +436,37 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
         const nextY = Math.round((drag.startNodeY ?? 0) + dy / view.scale);
         setDragOffset({ nodeId: drag.nodeId, x: nextX, y: nextY });
       }
-      if (!drag.moved && moved) {
-        setDrag({ ...drag, moved: true });
+      if (!drag.moved && moved) setDrag({ ...drag, moved: true });
+      return;
+    }
+
+    if (
+      drag.mode === 'new-edge' &&
+      drag.nodeId &&
+      drag.sourceSide &&
+      worldSvg &&
+      layout
+    ) {
+      const hovered = layout.nodes.find(
+        (n) =>
+          n.id !== drag.nodeId &&
+          worldSvg!.x >= n.x - 16 &&
+          worldSvg!.x <= n.x + n.width + 16 &&
+          worldSvg!.y >= n.y - 16 &&
+          worldSvg!.y <= n.y + n.height + 16,
+      );
+      const sourceNode = layout.nodes.find((n) => n.id === drag.nodeId);
+      if (sourceNode) {
+        setNewEdgePreview({
+          sourceId: drag.nodeId,
+          sourceSide: drag.sourceSide,
+          startPt: getCardinalPoints(sourceNode)[drag.sourceSide],
+          cursor: worldSvg,
+          targetId: hovered?.id,
+          targetSide: hovered ? nearestSide(hovered, worldSvg) : undefined,
+        });
       }
+      if (!drag.moved && moved) setDrag({ ...drag, moved: true });
       return;
     }
 
@@ -320,9 +489,24 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
           cursor: worldSvg,
         });
       }
-      if (!drag.moved && moved) {
-        setDrag({ ...drag, moved: true });
-      }
+      if (!drag.moved && moved) setDrag({ ...drag, moved: true });
+      return;
+    }
+
+    if (
+      drag.mode === 'waypoint' &&
+      drag.edgeId &&
+      drag.waypointIndex !== undefined &&
+      drag.baseWaypoints &&
+      worldSvg
+    ) {
+      const updated = drag.baseWaypoints.map((pt, idx) =>
+        idx === drag.waypointIndex
+          ? { x: Math.round(worldSvg!.x), y: Math.round(worldSvg!.y) }
+          : pt,
+      );
+      setWaypointPreview({ edgeId: drag.edgeId, waypointsSvg: updated });
+      if (!drag.moved && moved) setDrag({ ...drag, moved: true });
     }
   };
 
@@ -341,9 +525,29 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
         edgeSnapPreview.side,
       );
     }
+    if (
+      drag.mode === 'new-edge' &&
+      newEdgePreview?.targetId &&
+      newEdgePreview.targetSide
+    ) {
+      onCreateEdge(
+        newEdgePreview.sourceId,
+        newEdgePreview.targetId,
+        newEdgePreview.sourceSide,
+        newEdgePreview.targetSide,
+      );
+    }
+    if (drag.mode === 'waypoint' && drag.moved && waypointPreview) {
+      onUpdateEdgeWaypoints(
+        waypointPreview.edgeId,
+        waypointPreview.waypointsSvg.map((p) => ({ x: p.x, y: -p.y })),
+      );
+    }
     setDrag(null);
     setDragOffset(null);
     setEdgeSnapPreview(null);
+    setNewEdgePreview(null);
+    setWaypointPreview(null);
   };
 
   const zoomBy = (factor: number) => {
@@ -363,7 +567,6 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     });
   };
 
-  // Compute subtle XY ruler ticks
   const { xTicks, yTicks } = useMemo(() => {
     if (!settings.showRulers) return { xTicks: [], yTicks: [] };
     const { major, minor } = pickTickStep(view.scale);
@@ -427,7 +630,6 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     return null;
   }, [dragOffset, layout, selection]);
 
-  // Minimap transform
   const minimap = useMemo(() => {
     const pad = 48;
     const minX = contentBounds.minX - pad;
@@ -489,6 +691,24 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
       : (pn.node.style?.stroke ?? palette.stroke);
     const strokeWidth = isSelected ? 2.4 : 1.6;
     const { width, height } = pn;
+
+    if (isSketch) {
+      const specs = buildRoughNodePaths(pn, fill, stroke, strokeWidth, true);
+      return (
+        <g>
+          {specs.map((s, idx) => (
+            <path
+              key={idx}
+              d={s.d}
+              fill={s.fill}
+              stroke={s.stroke}
+              strokeWidth={s.strokeWidth}
+              strokeDasharray={s.strokeDasharray}
+            />
+          ))}
+        </g>
+      );
+    }
 
     if (kind === 'decision') {
       const cx = width / 2;
@@ -571,10 +791,124 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
 
   return (
     <div className="canvas-shell" ref={containerRef}>
+      {/* Excalidraw-style Floating Canvas Toolbar */}
+      <div
+        className="canvas-toolbar"
+        style={{ top: settings.showRulers ? 32 : 12 }}
+        role="toolbar"
+        aria-label="Canvas drawing tools"
+      >
+        <button
+          type="button"
+          className={`tool-btn ${tool === 'select' ? 'is-active' : ''}`}
+          onClick={() => setTool('select')}
+          title="Select & Pan"
+        >
+          <MousePointer2 size={14} />
+        </button>
+        <button
+          type="button"
+          className={`tool-btn ${tool === 'process' ? 'is-active' : ''}`}
+          onClick={() => setTool('process')}
+          title="Place Process node"
+        >
+          <Square size={14} />
+        </button>
+        <button
+          type="button"
+          className={`tool-btn ${tool === 'decision' ? 'is-active' : ''}`}
+          onClick={() => setTool('decision')}
+          title="Place Decision diamond"
+        >
+          <Diamond size={14} />
+        </button>
+        <button
+          type="button"
+          className={`tool-btn ${tool === 'start' ? 'is-active' : ''}`}
+          onClick={() => setTool('start')}
+          title="Place Start / End pill"
+        >
+          <Circle size={14} />
+        </button>
+        <button
+          type="button"
+          className={`tool-btn ${tool === 'note' ? 'is-active' : ''}`}
+          onClick={() => setTool('note')}
+          title="Place Note"
+        >
+          <StickyNote size={14} />
+        </button>
+
+        <span className="tool-sep" />
+
+        <button
+          type="button"
+          className="tool-btn"
+          onClick={onUndo}
+          disabled={!canUndo}
+          title="Undo (Cmd/Ctrl+Z)"
+        >
+          <Undo2 size={14} />
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          onClick={onRedo}
+          disabled={!canRedo}
+          title="Redo (Cmd/Ctrl+Shift+Z)"
+        >
+          <Redo2 size={14} />
+        </button>
+
+        <span className="tool-sep" />
+
+        <button
+          type="button"
+          className={`tool-btn ${isSketch ? 'is-active' : ''}`}
+          onClick={onToggleSketch}
+          title={
+            isSketch
+              ? 'Switch to Clean style'
+              : 'Switch to Sketchy (Excalidraw) style'
+          }
+        >
+          <Pencil size={14} />
+        </button>
+      </div>
+
       {hasValidationErrors && (
         <div className="canvas-stale-banner">
           Showing last valid diagram — fix JSON diagnostics to update
         </div>
+      )}
+
+      {/* Inline label editor overlay */}
+      {inlineEdit && (
+        <input
+          type="text"
+          className="inline-label-input"
+          autoFocus
+          style={{
+            left: Math.max(40, inlineEdit.screenX - 80),
+            top: Math.max(36, inlineEdit.screenY - 15),
+          }}
+          value={inlineEdit.value}
+          onChange={(e) =>
+            setInlineEdit({ ...inlineEdit, value: e.target.value })
+          }
+          onBlur={() => {
+            onRenameLabel(inlineEdit.kind, inlineEdit.id, inlineEdit.value);
+            setInlineEdit(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              onRenameLabel(inlineEdit.kind, inlineEdit.id, inlineEdit.value);
+              setInlineEdit(null);
+            } else if (e.key === 'Escape') {
+              setInlineEdit(null);
+            }
+          }}
+        />
       )}
 
       {/* Minimap */}
@@ -597,7 +931,9 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
             onPointerUp={() => setMinimapDragging(false)}
             onPointerCancel={() => setMinimapDragging(false)}
           >
-            <g transform={`translate(${minimap.ox}, ${minimap.oy}) scale(${minimap.scale})`}>
+            <g
+              transform={`translate(${minimap.ox}, ${minimap.oy}) scale(${minimap.scale})`}
+            >
               {layout.groups.map((g) => (
                 <rect
                   key={g.id}
@@ -708,13 +1044,16 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
           </span>
         )}
         <span className="canvas-hint">
-          Drag background to pan · Scroll to zoom · Drag nodes to pin
-          {settings.edgeEndpointDrag ? ' · Drag selected edge tips to snap side' : ''}
+          {tool !== 'select'
+            ? `Click anywhere on canvas to place ${tool} node`
+            : 'Double-click label to edit · Drag anchor dots to draw edge · Drag edge midpoints to bend'}
         </span>
       </div>
 
       <svg
-        className={`canvas-svg ${drag?.mode === 'pan' ? 'is-panning' : ''}`}
+        className={`canvas-svg ${drag?.mode === 'pan' ? 'is-panning' : ''} ${
+          tool !== 'select' ? 'is-placing' : ''
+        }`}
         onWheel={handleWheel}
         onPointerDown={handleCanvasPointerDown}
         onPointerMove={handlePointerMove}
@@ -787,7 +1126,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
           </g>
         )}
 
-        {/* Subtle alignment guides to rulers for selected/dragged node */}
+        {/* Subtle alignment guides to rulers */}
         {settings.showRulers &&
           activeNodeMarker &&
           activeScreenX !== null &&
@@ -823,6 +1162,8 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
             {layout.groups.map((pg) => {
               const isSelected =
                 selection.kind === 'group' && selection.id === pg.id;
+              const stroke = isSelected ? '#2563eb' : '#94a3b8';
+              const strokeWidth = isSelected ? 2 : 1.4;
               return (
                 <g
                   key={pg.id}
@@ -832,23 +1173,46 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                   }}
                   style={{ cursor: 'pointer' }}
                 >
-                  <rect
-                    x={pg.x}
-                    y={pg.y}
-                    width={pg.width}
-                    height={pg.height}
-                    rx={10}
-                    fill="#f8fafc"
-                    fillOpacity={0.75}
-                    stroke={isSelected ? '#2563eb' : '#94a3b8'}
-                    strokeWidth={isSelected ? 2 : 1.4}
-                    strokeDasharray="5 4"
-                  />
+                  {isSketch ? (
+                    buildRoughGroupPaths(
+                      pg.id,
+                      pg.x,
+                      pg.y,
+                      pg.width,
+                      pg.height,
+                      stroke,
+                      strokeWidth,
+                    ).map((s, idx) => (
+                      <path
+                        key={idx}
+                        d={s.d}
+                        fill={s.fill}
+                        fillOpacity={0.7}
+                        stroke={s.stroke}
+                        strokeWidth={s.strokeWidth}
+                        strokeDasharray={s.strokeDasharray}
+                      />
+                    ))
+                  ) : (
+                    <rect
+                      x={pg.x}
+                      y={pg.y}
+                      width={pg.width}
+                      height={pg.height}
+                      rx={10}
+                      fill="#f8fafc"
+                      fillOpacity={0.75}
+                      stroke={stroke}
+                      strokeWidth={strokeWidth}
+                      strokeDasharray="5 4"
+                    />
+                  )}
                   <text
                     x={pg.x + 12}
                     y={pg.y + 21}
                     fontSize={11.5}
                     fontWeight={600}
+                    fontFamily={canvasFont}
                     fill="#475569"
                   >
                     {pg.group.label}
@@ -861,19 +1225,57 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
             {layout.edges.map((re) => {
               const isSelected =
                 selection.kind === 'edge' && selection.id === re.id;
-              const d = pointsToSvgPath(re.points);
+              const effectiveRe =
+                waypointPreview?.edgeId === re.id && re.points.length >= 2
+                  ? {
+                      ...re,
+                      edge: {
+                        ...re.edge,
+                        waypoints: waypointPreview.waypointsSvg.map((p) => ({
+                          x: p.x,
+                          y: -p.y,
+                        })),
+                      },
+                      points: [
+                        re.points[0],
+                        ...waypointPreview.waypointsSvg,
+                        re.points[re.points.length - 1],
+                      ],
+                    }
+                  : re;
+              const d = buildEdgePath(effectiveRe, settings.edgeRouting);
               const dash =
                 re.edge.kind === 'dashed'
                   ? '6 4'
                   : re.edge.kind === 'dotted'
                     ? '2 4'
                     : undefined;
+              const stroke = isSelected ? '#2563eb' : '#64748b';
+              const strokeWidth = isSelected ? 2.4 : 1.6;
+              const marker = isSelected
+                ? 'url(#canvas-arrow-selected)'
+                : 'url(#canvas-arrow)';
+
               return (
                 <g
                   key={re.id}
                   onPointerDown={(e) => {
                     e.stopPropagation();
                     onSelect({ kind: 'edge', id: re.id });
+                  }}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    const mid =
+                      re.labelPosition ??
+                      re.points[Math.floor(re.points.length / 2)];
+                    if (!mid) return;
+                    setInlineEdit({
+                      kind: 'edge',
+                      id: re.id,
+                      value: re.edge.label ?? '',
+                      screenX: mid.x * view.scale + view.x,
+                      screenY: mid.y * view.scale + view.y,
+                    });
                   }}
                   style={{ cursor: 'pointer' }}
                 >
@@ -883,18 +1285,30 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                     stroke="transparent"
                     strokeWidth={14}
                   />
-                  <path
-                    d={d}
-                    fill="none"
-                    stroke={isSelected ? '#2563eb' : '#64748b'}
-                    strokeWidth={isSelected ? 2.4 : 1.6}
-                    strokeDasharray={dash}
-                    markerEnd={
-                      isSelected
-                        ? 'url(#canvas-arrow-selected)'
-                        : 'url(#canvas-arrow)'
-                    }
-                  />
+                  {isSketch ? (
+                    buildRoughEdgePaths(re.id, d, stroke, strokeWidth, dash).map(
+                      (s, idx, arr) => (
+                        <path
+                          key={idx}
+                          d={s.d}
+                          fill="none"
+                          stroke={s.stroke}
+                          strokeWidth={s.strokeWidth}
+                          strokeDasharray={s.strokeDasharray}
+                          markerEnd={idx === arr.length - 1 ? marker : undefined}
+                        />
+                      ),
+                    )
+                  ) : (
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke={stroke}
+                      strokeWidth={strokeWidth}
+                      strokeDasharray={dash}
+                      markerEnd={marker}
+                    />
+                  )}
                   {re.edge.label && re.labelPosition && (
                     <g>
                       <rect
@@ -916,6 +1330,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                         textAnchor="middle"
                         fontSize={11}
                         fontWeight={500}
+                        fontFamily={canvasFont}
                         fill={isSelected ? '#1d4ed8' : '#334155'}
                       >
                         {re.edge.label}
@@ -930,7 +1345,9 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
             {layout.nodes.map((pn) => {
               const isSelected =
                 selection.kind === 'node' && selection.id === pn.id;
-              const isSnapNode = edgeSnapPreview?.nodeId === pn.id;
+              const isSnapNode =
+                edgeSnapPreview?.nodeId === pn.id ||
+                newEdgePreview?.targetId === pn.id;
               const isDraggingThis = dragOffset?.nodeId === pn.id;
               const drawX = isDraggingThis ? dragOffset.x : pn.x;
               const drawY = isDraggingThis ? dragOffset.y : pn.y;
@@ -947,6 +1364,16 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                   key={pn.id}
                   transform={`translate(${drawX}, ${drawY})`}
                   onPointerDown={(e) => handleNodePointerDown(e, pn)}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    setInlineEdit({
+                      kind: 'node',
+                      id: pn.id,
+                      value: pn.node.label,
+                      screenX: (drawX + pn.width / 2) * view.scale + view.x,
+                      screenY: (drawY + pn.height / 2) * view.scale + view.y,
+                    });
+                  }}
                   style={{ cursor: isDraggingThis ? 'grabbing' : 'grab' }}
                 >
                   {isSelected && (
@@ -969,30 +1396,40 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                     textAnchor="middle"
                     fontSize={12.5}
                     fontWeight={600}
+                    fontFamily={canvasFont}
                     fill={textColor}
                     style={{ userSelect: 'none', pointerEvents: 'none' }}
                   >
                     {pn.node.label}
                   </text>
 
-                  {/* Cardinal anchor dots when node is selected or being snapped to */}
+                  {/* Interactive cardinal anchor dots: drag to draw a new edge! */}
                   {(isSelected || isSnapNode) && (
-                    <g pointerEvents="none">
+                    <g>
                       {(['north', 'east', 'south', 'west'] as PortSide[]).map(
                         (side) => {
                           const pt = cardinals[side];
                           const highlighted =
-                            isSnapNode && edgeSnapPreview?.side === side;
+                            (edgeSnapPreview?.nodeId === pn.id &&
+                              edgeSnapPreview.side === side) ||
+                            (newEdgePreview?.targetId === pn.id &&
+                              newEdgePreview.targetSide === side);
                           return (
                             <circle
                               key={side}
                               cx={pt.x}
                               cy={pt.y}
-                              r={highlighted ? 6 : 3.2}
+                              r={highlighted ? 6 : 4.2}
                               fill={highlighted ? '#2563eb' : '#ffffff'}
                               stroke="#2563eb"
-                              strokeWidth={highlighted ? 2 : 1.5}
-                            />
+                              strokeWidth={highlighted ? 2 : 1.6}
+                              style={{ cursor: 'crosshair' }}
+                              onPointerDown={(e) =>
+                                handleAnchorStartNewEdge(e, pn, side)
+                              }
+                            >
+                              <title>Drag from {side} to connect a new edge</title>
+                            </circle>
                           );
                         },
                       )}
@@ -1025,60 +1462,159 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
               );
             })}
 
-            {/* Draggable endpoint handles for selected edge */}
-            {settings.edgeEndpointDrag &&
-              selectedEdgeObj &&
-              selectedEdgeObj.points.length >= 2 && (
-                <g>
-                  {(() => {
-                    const startPt = selectedEdgeObj.points[0];
-                    const endPt =
-                      selectedEdgeObj.points[selectedEdgeObj.points.length - 1];
-                    return (
-                      <>
+            {/* Selected edge handles: endpoint dragging + waypoint bending */}
+            {selectedEdgeObj && selectedEdgeObj.points.length >= 2 && (
+              <g>
+                {(() => {
+                  const activeWaypointsSvg =
+                    waypointPreview?.edgeId === selectedEdgeObj.id
+                      ? waypointPreview.waypointsSvg
+                      : (selectedEdgeObj.edge.waypoints ?? []).map((p) => ({
+                          x: p.x,
+                          y: -p.y,
+                        }));
+                  const pts =
+                    waypointPreview?.edgeId === selectedEdgeObj.id
+                      ? [
+                          selectedEdgeObj.points[0],
+                          ...waypointPreview.waypointsSvg,
+                          selectedEdgeObj.points[
+                            selectedEdgeObj.points.length - 1
+                          ],
+                        ]
+                      : selectedEdgeObj.points;
+
+                  const startPt = pts[0];
+                  const endPt = pts[pts.length - 1];
+
+                  // Midpoint ghost handles to add a new bend waypoint
+                  const midHandles: { x: number; y: number; insertAt: number }[] =
+                    [];
+                  const segPoints =
+                    activeWaypointsSvg.length > 0
+                      ? [startPt, ...activeWaypointsSvg, endPt]
+                      : [startPt, endPt];
+                  for (let i = 0; i < segPoints.length - 1; i += 1) {
+                    const a = segPoints[i];
+                    const b = segPoints[i + 1];
+                    if (Math.hypot(b.x - a.x, b.y - a.y) > 36) {
+                      midHandles.push({
+                        x: (a.x + b.x) / 2,
+                        y: (a.y + b.y) / 2,
+                        insertAt: i,
+                      });
+                    }
+                  }
+
+                  return (
+                    <>
+                      {/* Ghost midpoint handles for inserting new waypoints */}
+                      {midHandles.map((mh) => (
                         <circle
-                          cx={startPt.x}
-                          cy={startPt.y}
-                          r={6}
+                          key={`mid-${mh.insertAt}`}
+                          cx={mh.x}
+                          cy={mh.y}
+                          r={4.5}
                           fill="#ffffff"
-                          stroke="#2563eb"
-                          strokeWidth={2.2}
-                          style={{ cursor: 'crosshair' }}
+                          fillOpacity={0.9}
+                          stroke="#3b82f6"
+                          strokeWidth={1.4}
+                          strokeDasharray="2 1"
+                          style={{ cursor: 'move' }}
                           onPointerDown={(e) =>
-                            handleEdgeEndPointerDown(
+                            handleWaypointPointerDown(
                               e,
                               selectedEdgeObj.id,
-                              'source',
-                              selectedEdgeObj.edge.source,
+                              activeWaypointsSvg,
+                              mh.insertAt,
+                              true,
                             )
                           }
                         >
-                          <title>Drag to change Exit Side</title>
+                          <title>Drag to add bend waypoint</title>
                         </circle>
+                      ))}
+
+                      {/* Existing editable waypoints (drag to move, double-click to remove) */}
+                      {activeWaypointsSvg.map((wp, idx) => (
                         <circle
-                          cx={endPt.x}
-                          cy={endPt.y}
-                          r={6}
-                          fill="#2563eb"
+                          key={`wp-${idx}`}
+                          cx={wp.x}
+                          cy={wp.y}
+                          r={5.5}
+                          fill="#f59e0b"
                           stroke="#ffffff"
-                          strokeWidth={2}
-                          style={{ cursor: 'crosshair' }}
+                          strokeWidth={1.8}
+                          style={{ cursor: 'move' }}
                           onPointerDown={(e) =>
-                            handleEdgeEndPointerDown(
+                            handleWaypointPointerDown(
                               e,
                               selectedEdgeObj.id,
-                              'target',
-                              selectedEdgeObj.edge.target,
+                              activeWaypointsSvg,
+                              idx,
+                              false,
                             )
                           }
+                          onDoubleClick={(e) => {
+                            e.stopPropagation();
+                            const next = activeWaypointsSvg
+                              .filter((_, i) => i !== idx)
+                              .map((p) => ({ x: p.x, y: -p.y }));
+                            onUpdateEdgeWaypoints(selectedEdgeObj.id, next);
+                          }}
                         >
-                          <title>Drag to change Entry Side</title>
+                          <title>Drag to move · Double-click to remove waypoint</title>
                         </circle>
-                      </>
-                    );
-                  })()}
-                </g>
-              )}
+                      ))}
+
+                      {/* Endpoint snap handles */}
+                      {settings.edgeEndpointDrag && (
+                        <>
+                          <circle
+                            cx={startPt.x}
+                            cy={startPt.y}
+                            r={6}
+                            fill="#ffffff"
+                            stroke="#2563eb"
+                            strokeWidth={2.2}
+                            style={{ cursor: 'crosshair' }}
+                            onPointerDown={(e) =>
+                              handleEdgeEndPointerDown(
+                                e,
+                                selectedEdgeObj.id,
+                                'source',
+                                selectedEdgeObj.edge.source,
+                              )
+                            }
+                          >
+                            <title>Drag to change Exit Side</title>
+                          </circle>
+                          <circle
+                            cx={endPt.x}
+                            cy={endPt.y}
+                            r={6}
+                            fill="#2563eb"
+                            stroke="#ffffff"
+                            strokeWidth={2}
+                            style={{ cursor: 'crosshair' }}
+                            onPointerDown={(e) =>
+                              handleEdgeEndPointerDown(
+                                e,
+                                selectedEdgeObj.id,
+                                'target',
+                                selectedEdgeObj.edge.target,
+                              )
+                            }
+                          >
+                            <title>Drag to change Entry Side</title>
+                          </circle>
+                        </>
+                      )}
+                    </>
+                  );
+                })()}
+              </g>
+            )}
 
             {/* Live snap line when dragging an edge endpoint */}
             {edgeSnapPreview &&
@@ -1102,6 +1638,21 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                   />
                 );
               })()}
+
+            {/* Live preview arrow when dragging from a node anchor to create a new edge */}
+            {newEdgePreview && (
+              <line
+                x1={newEdgePreview.startPt.x}
+                y1={newEdgePreview.startPt.y}
+                x2={newEdgePreview.cursor.x}
+                y2={newEdgePreview.cursor.y}
+                stroke="#2563eb"
+                strokeWidth={2}
+                strokeDasharray="5 4"
+                markerEnd="url(#canvas-arrow-selected)"
+                pointerEvents="none"
+              />
+            )}
           </g>
         )}
 

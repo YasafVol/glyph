@@ -154,6 +154,16 @@ export function validateDocumentObject(input: unknown): ValidationResult {
       ) {
         error('$.layout.rankSpacing', 'rankSpacing must be a number >= 16.');
       }
+      if (
+        input.layout.edgeRouting !== undefined &&
+        input.layout.edgeRouting !== 'orthogonal' &&
+        input.layout.edgeRouting !== 'curved'
+      ) {
+        error(
+          '$.layout.edgeRouting',
+          'edgeRouting must be "orthogonal" or "curved".',
+        );
+      }
     }
   }
 
@@ -444,6 +454,25 @@ export function validateDocumentObject(input: unknown): ValidationResult {
           `${path}.targetSide`,
           'targetSide must be one of: north, south, east, west.',
         );
+      }
+
+      if (rawEdge.waypoints !== undefined) {
+        if (!Array.isArray(rawEdge.waypoints)) {
+          error(`${path}.waypoints`, 'waypoints must be an array of { x, y } points.');
+        } else {
+          rawEdge.waypoints.forEach((wp, wIdx) => {
+            if (
+              !isRecord(wp) ||
+              !isFiniteNumber(wp.x) ||
+              !isFiniteNumber(wp.y)
+            ) {
+              error(
+                `${path}.waypoints[${wIdx}]`,
+                'Each waypoint must be an object with finite numeric x and y.',
+              );
+            }
+          });
+        }
       }
 
       if (

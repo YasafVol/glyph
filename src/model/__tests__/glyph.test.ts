@@ -172,4 +172,55 @@ describe('ELK layout & SVG export', () => {
     const uEnd2 = unfanned.edges[1].points[unfanned.edges[1].points.length - 1];
     expect(uEnd1.x).toBe(uEnd2.x);
   });
+
+  it('supports manual waypoints, obstacle avoidance, curved paths, and sketchy SVG export', async () => {
+    const doc: GlyphDocument = {
+      version: '0.1',
+      title: 'Sketch & Routing Test',
+      nodes: [
+        { id: 'top', label: 'Top', pinned: true, position: { x: 100, y: 320 } },
+        { id: 'blocker', label: 'Blocker', pinned: true, position: { x: 100, y: 200 } },
+        { id: 'bottom', label: 'Bottom', pinned: true, position: { x: 100, y: 80 } },
+      ],
+      edges: [
+        {
+          id: 'e_avoid',
+          source: 'top',
+          target: 'bottom',
+          sourceSide: 'south',
+          targetSide: 'north',
+        },
+        {
+          id: 'e_wp',
+          source: 'top',
+          target: 'blocker',
+          waypoints: [{ x: 320, y: 260 }],
+        },
+      ],
+    };
+
+    expect(validateDocumentObject(doc).ok).toBe(true);
+
+    const layout = await layoutDocument(doc);
+    // e_wp should include the Cartesian Y-up waypoint converted to SVG y = -260
+    const wpEdge = layout.edges.find((e) => e.id === 'e_wp')!;
+    expect(wpEdge.points.some((p) => p.x === 320 && p.y === -260)).toBe(true);
+
+    // e_avoid should detour around 'blocker' rather than cutting straight through x ~ 168
+    const avoidEdge = layout.edges.find((e) => e.id === 'e_avoid')!;
+    const blocker = layout.nodes.find((n) => n.id === 'blocker')!;
+    const hasDetourOutsideBlocker = avoidEdge.points.some(
+      (p) => p.x < blocker.x || p.x > blocker.x + blocker.width,
+    );
+    expect(hasDetourOutsideBlocker).toBe(true);
+
+    // Sketch + curved SVG export
+    const sketchSvg = buildStandaloneSvg(doc, layout, {
+      renderStyle: 'sketch',
+      edgeRouting: 'curved',
+    });
+    expect(sketchSvg).toContain('<svg ');
+    expect(sketchSvg).toContain('data-node-id="blocker"');
+    expect(sketchSvg).toContain('<path ');
+  });
 });

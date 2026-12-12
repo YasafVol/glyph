@@ -136,10 +136,52 @@ function simplifyOrthogonal(points: Point[]): Point[] {
   return result;
 }
 
+function segmentIntersectsBox(
+  a: Point,
+  b: Point,
+  box: { minX: number; minY: number; maxX: number; maxY: number },
+): boolean {
+  const segMinX = Math.min(a.x, b.x);
+  const segMaxX = Math.max(a.x, b.x);
+  const segMinY = Math.min(a.y, b.y);
+  const segMaxY = Math.max(a.y, b.y);
+  if (
+    segMaxX <= box.minX ||
+    segMinX >= box.maxX ||
+    segMaxY <= box.minY ||
+    segMinY >= box.maxY
+  ) {
+    return false;
+  }
+  // Orthogonal segment inside box bounds
+  return true;
+}
+
+function scoreRoute(
+  points: Point[],
+  obstacles: { minX: number; minY: number; maxX: number; maxY: number }[],
+): number {
+  let score = 0;
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const a = points[i];
+    const b = points[i + 1];
+    score += Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+    // Skip very first/last stub touching source/target boundary
+    for (const box of obstacles) {
+      if (segmentIntersectsBox(a, b, box)) {
+        score += 10000;
+      }
+    }
+  }
+  score += Math.max(0, points.length - 2) * 28;
+  return score;
+}
+
 function buildSideAnchoredRoute(
   from: PositionedNode,
   to: PositionedNode,
   direction: LayoutDirection,
+  allNodes: PositionedNode[],
   explicitSourceSide?: PortSide,
   explicitTargetSide?: PortSide,
   sourceSlot: { index: number; count: number } = { index: 0, count: 1 },
@@ -165,71 +207,97 @@ function buildSideAnchoredRoute(
   const nStart = getSideNormal(sourceSide);
   const nEnd = getSideNormal(targetSide);
 
-  const stub = 20;
+  const stub = 22;
   const s1 = { x: start.x + nStart.x * stub, y: start.y + nStart.y * stub };
   const e1 = { x: end.x + nEnd.x * stub, y: end.y + nEnd.y * stub };
+
+  const pad = 14;
+  const obstacles = allNodes
+    .filter((n) => n.id !== from.id && n.id !== to.id)
+    .map((n) => ({
+      minX: n.x - pad,
+      minY: n.y - pad,
+      maxX: n.x + n.width + pad,
+      maxY: n.y + n.height + pad,
+    }));
+
+  const allMinX = Math.min(...allNodes.map((n) => n.x)) - 32;
+  const allMaxX = Math.max(...allNodes.map((n) => n.x + n.width)) + 32;
+  const allMinY = Math.min(...allNodes.map((n) => n.y)) - 32;
+  const allMaxY = Math.max(...allNodes.map((n) => n.y + n.height)) + 32;
+
+  const localTop = Math.min(from.y, to.y) - 28;
+  const localBottom = Math.max(from.y + from.height, to.y + to.height) + 28;
+  const localLeft = Math.min(from.x, to.x) - 28;
+  const localRight = Math.max(from.x + from.width, to.x + to.width) + 28;
 
   const startHoriz = sourceSide === 'east' || sourceSide === 'west';
   const endHoriz = targetSide === 'east' || targetSide === 'west';
 
+  const candidates: Point[][] = [];
+
   if (startHoriz && endHoriz) {
-    const facingEachOther =
+    const midX = (s1.x + e1.x) / 2;
+    const facing =
       (sourceSide === 'east' && targetSide === 'west' && s1.x <= e1.x) ||
       (sourceSide === 'west' && targetSide === 'east' && s1.x >= e1.x);
-    if (facingEachOther) {
-      const midX = (s1.x + e1.x) / 2;
-      return simplifyOrthogonal([
-        start,
-        s1,
-        { x: midX, y: s1.y },
-        { x: midX, y: e1.y },
-        e1,
-        end,
-      ]);
+    if (facing) {
+      candidates.push(
+        simplifyOrthogonal([start, s1, { x: midX, y: s1.y }, { x: midX, y: e1.y }, e1, end]),
+      );
     }
-    const detourY =
-      Math.min(from.y, to.y) - 24;
-    return simplifyOrthogonal([
-      start,
-      s1,
-      { x: s1.x, y: detourY },
-      { x: e1.x, y: detourY },
-      e1,
-      end,
-    ]);
-  }
-
-  if (!startHoriz && !endHoriz) {
-    const facingEachOther =
+    for (const y of [localTop, localBottom, allMinY, allMaxY]) {
+      candidates.push(
+        simplifyOrthogonal([start, s1, { x: s1.x, y }, { x: e1.x, y }, e1, end]),
+      );
+    }
+  } else if (!startHoriz && !endHoriz) {
+    const midY = (s1.y + e1.y) / 2;
+    const facing =
       (sourceSide === 'south' && targetSide === 'north' && s1.y <= e1.y) ||
       (sourceSide === 'north' && targetSide === 'south' && s1.y >= e1.y);
-    if (facingEachOther) {
-      const midY = (s1.y + e1.y) / 2;
-      return simplifyOrthogonal([
-        start,
-        s1,
-        { x: s1.x, y: midY },
-        { x: e1.x, y: midY },
-        e1,
-        end,
-      ]);
+    if (facing) {
+      candidates.push(
+        simplifyOrthogonal([start, s1, { x: s1.x, y: midY }, { x: e1.x, y: midY }, e1, end]),
+      );
     }
-    const detourX = Math.max(from.x + from.width, to.x + to.width) + 28;
-    return simplifyOrthogonal([
-      start,
-      s1,
-      { x: detourX, y: s1.y },
-      { x: detourX, y: e1.y },
-      e1,
-      end,
-    ]);
+    for (const x of [localRight, localLeft, allMaxX, allMinX]) {
+      candidates.push(
+        simplifyOrthogonal([start, s1, { x, y: s1.y }, { x, y: e1.y }, e1, end]),
+      );
+    }
+  } else if (startHoriz && !endHoriz) {
+    candidates.push(simplifyOrthogonal([start, s1, { x: e1.x, y: s1.y }, e1, end]));
+    candidates.push(
+      simplifyOrthogonal([start, s1, { x: s1.x, y: e1.y }, e1, end]),
+    );
+    for (const y of [localTop, localBottom, allMinY, allMaxY]) {
+      candidates.push(
+        simplifyOrthogonal([start, s1, { x: s1.x, y }, { x: e1.x, y }, e1, end]),
+      );
+    }
+  } else {
+    candidates.push(simplifyOrthogonal([start, s1, { x: s1.x, y: e1.y }, e1, end]));
+    candidates.push(
+      simplifyOrthogonal([start, s1, { x: e1.x, y: s1.y }, e1, end]),
+    );
+    for (const x of [localLeft, localRight, allMinX, allMaxX]) {
+      candidates.push(
+        simplifyOrthogonal([start, s1, { x, y: s1.y }, { x, y: e1.y }, e1, end]),
+      );
+    }
   }
 
-  // Orthogonal L-turn (one horizontal, one vertical)
-  if (startHoriz && !endHoriz) {
-    return simplifyOrthogonal([start, s1, { x: e1.x, y: s1.y }, e1, end]);
+  let best = candidates[0];
+  let bestScore = scoreRoute(best, obstacles);
+  for (let i = 1; i < candidates.length; i += 1) {
+    const s = scoreRoute(candidates[i], obstacles);
+    if (s < bestScore) {
+      bestScore = s;
+      best = candidates[i];
+    }
   }
-  return simplifyOrthogonal([start, s1, { x: s1.x, y: e1.y }, e1, end]);
+  return best;
 }
 
 function computePolylineMidpoint(points: Point[]): Point | undefined {
@@ -432,6 +500,7 @@ export async function layoutDocument(
   collectEdges(laidOut, 0, yShift);
 
   // Pre-compute shared side anchor slots for custom-routed edges
+  const allPositionedNodes = Array.from(positionedNodesMap.values());
   const sideBuckets = new Map<string, string[]>();
   const edgeSides = new Map<
     string,
@@ -443,11 +512,12 @@ export async function layoutDocument(
     const targetNode = positionedNodesMap.get(edge.target);
     if (!sourceNode || !targetNode) continue;
     const hasExplicitSides = Boolean(edge.sourceSide || edge.targetSide);
+    const hasWaypoints = Boolean(edge.waypoints && edge.waypoints.length > 0);
     const usesPinned = sourceNode.pinned || targetNode.pinned;
     const inferred = inferSides(sourceNode, targetNode, direction);
     const sourceSide = edge.sourceSide ?? inferred.sourceSide;
     const targetSide = edge.targetSide ?? inferred.targetSide;
-    const custom = hasExplicitSides || usesPinned;
+    const custom = hasExplicitSides || hasWaypoints || usesPinned;
     edgeSides.set(edge.id, { sourceSide, targetSide, custom });
 
     if (fanSharedAnchors && custom) {
@@ -467,7 +537,29 @@ export async function layoutDocument(
     let points: Point[] = [];
     const meta = edgeSides.get(edge.id)!;
 
-    if (!meta.custom) {
+    if (edge.waypoints && edge.waypoints.length > 0) {
+      const sBucket = sideBuckets.get(`${edge.source}:${meta.sourceSide}`) ?? [];
+      const tBucket = sideBuckets.get(`${edge.target}:${meta.targetSide}`) ?? [];
+      const sIdx = Math.max(0, sBucket.indexOf(`s:${edge.id}`));
+      const tIdx = Math.max(0, tBucket.indexOf(`t:${edge.id}`));
+      const startPt = getSideAnchor(
+        sourceNode,
+        meta.sourceSide,
+        fanSharedAnchors ? sIdx : 0,
+        fanSharedAnchors ? Math.max(1, sBucket.length) : 1,
+      );
+      const endPt = getSideAnchor(
+        targetNode,
+        meta.targetSide,
+        fanSharedAnchors ? tIdx : 0,
+        fanSharedAnchors ? Math.max(1, tBucket.length) : 1,
+      );
+      points = [
+        startPt,
+        ...edge.waypoints.map((wp) => ({ x: Math.round(wp.x), y: Math.round(-wp.y) })),
+        endPt,
+      ];
+    } else if (!meta.custom) {
       const found = elkEdgeMap.get(edge.id);
       const section = found?.edge.sections?.[0];
       if (section) {
@@ -496,6 +588,7 @@ export async function layoutDocument(
         sourceNode,
         targetNode,
         direction,
+        allPositionedNodes,
         edge.sourceSide,
         edge.targetSide,
         fanSharedAnchors
@@ -511,6 +604,8 @@ export async function layoutDocument(
       id: edge.id,
       edge,
       points,
+      sourceSide: meta.sourceSide,
+      targetSide: meta.targetSide,
       labelPosition: edge.label ? computePolylineMidpoint(points) : undefined,
     });
   }

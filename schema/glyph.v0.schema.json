@@ -51,6 +51,11 @@
           "type": "number",
           "minimum": 16,
           "default": 60
+        },
+        "edgeRouting": {
+          "type": "string",
+          "enum": ["orthogonal", "curved"],
+          "default": "orthogonal"
         }
       }
     },
@@ -188,6 +193,11 @@
           "type": "string",
           "enum": ["north", "south", "east", "west"],
           "description": "Optional explicit side on the target node where this edge enters."
+        },
+        "waypoints": {
+          "type": "array",
+          "description": "Optional user-defined bend points in Cartesian Y-up coordinates.",
+          "items": { "$ref": "#/$defs/point" }
         },
         "label": { "type": "string" },
         "kind": {

@@ -6,6 +6,8 @@ export type DiagramType =
 
 export type LayoutAlgorithm = 'layered';
 export type LayoutDirection = 'TB' | 'LR' | 'BT' | 'RL';
+export type EdgeRoutingStyle = 'orthogonal' | 'curved';
+export type RenderStyle = 'clean' | 'sketch';
 
 export type NodeKind = 'process' | 'start' | 'end' | 'decision' | 'io' | 'note';
 export type EdgeKind = 'default' | 'dashed' | 'dotted';
@@ -54,6 +56,7 @@ export interface GlyphEdge {
   targetPort?: string;
   sourceSide?: PortSide;
   targetSide?: PortSide;
+  waypoints?: Point[];
   label?: string;
   kind?: EdgeKind;
 }
@@ -63,6 +66,7 @@ export interface GlyphLayoutConfig {
   direction?: LayoutDirection;
   nodeSpacing?: number;
   rankSpacing?: number;
+  edgeRouting?: EdgeRoutingStyle;
 }
 
 export interface GlyphTheme {
@@ -126,6 +130,8 @@ export interface RoutedEdge {
   id: string;
   edge: GlyphEdge;
   points: Point[];
+  sourceSide: PortSide;
+  targetSide: PortSide;
   labelPosition?: Point;
 }
 
@@ -149,4 +155,6 @@ export interface EditorSettings {
   showMinimap: boolean;
   fanSharedAnchors: boolean;
   edgeEndpointDrag: boolean;
+  renderStyle: RenderStyle;
+  edgeRouting: EdgeRoutingStyle;
 }

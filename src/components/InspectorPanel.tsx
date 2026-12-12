@@ -559,6 +559,35 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               ))}
             </select>
           </label>
+
+          {selectedEdge.waypoints && selectedEdge.waypoints.length > 0 && (
+            <div className="pin-box">
+              <div className="pin-box-header">
+                <span>Manual Bends ({selectedEdge.waypoints.length})</span>
+                <button
+                  type="button"
+                  className="mini-btn"
+                  onClick={() => {
+                    onUpdateDocument((prev) => ({
+                      ...prev,
+                      edges: prev.edges.map((edge) => {
+                        if (edge.id !== selectedEdge.id) return edge;
+                        const next = { ...edge };
+                        delete next.waypoints;
+                        return next;
+                      }),
+                    }));
+                  }}
+                >
+                  Clear bends
+                </button>
+              </div>
+              <p className="pin-hint">
+                Drag amber dots on canvas to adjust bends, or double-click a dot
+                to remove it.
+              </p>
+            </div>
+          )}
         </div>
       );
     }
