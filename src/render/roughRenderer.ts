@@ -124,6 +124,8 @@ export function buildRoughGroupPaths(
   height: number,
   stroke: string,
   strokeWidth: number,
+  fill = '#f8fafc',
+  strokeDasharray = '5 4',
 ): RoughPathSpec[] {
   const d = generator.rectangle(x, y, width, height, {
     seed: hashSeed(`group:${id}`),
@@ -131,10 +133,10 @@ export function buildRoughGroupPaths(
     bowing: 0.8,
     stroke,
     strokeWidth,
-    fill: '#f8fafc',
+    fill,
     fillStyle: 'solid',
   });
-  return drawableToSpecs(d, '5 4');
+  return drawableToSpecs(d, strokeDasharray);
 }
 
 export function buildRoughEdgePaths(
