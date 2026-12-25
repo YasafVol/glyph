@@ -1,7 +1,5 @@
 import React, { useState } from 'react';
 import {
-  ArrowDownUp,
-  ArrowLeftRight,
   ArrowRight,
   Box,
   FileCode2,
@@ -18,7 +16,6 @@ interface OutlinePanelProps {
   selection: Selection;
   settings: EditorSettings;
   onUpdateSettings: (patch: Partial<EditorSettings>) => void;
-  onToggleOrientation: () => void;
   onSelect: (selection: Selection) => void;
   onAddNode: () => void;
   onAddEdge: () => void;
@@ -30,7 +27,6 @@ export const OutlinePanel: React.FC<OutlinePanelProps> = ({
   selection,
   settings,
   onUpdateSettings,
-  onToggleOrientation,
   onSelect,
   onAddNode,
   onAddEdge,
@@ -39,7 +35,6 @@ export const OutlinePanel: React.FC<OutlinePanelProps> = ({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const groups = doc.groups ?? [];
   const currentDir = doc.layout?.direction ?? 'TB';
-  const isHorizontal = currentDir === 'LR' || currentDir === 'RL';
 
   return (
     <aside className="pane pane-left">
@@ -207,27 +202,6 @@ export const OutlinePanel: React.FC<OutlinePanelProps> = ({
             </div>
 
             <div className="settings-list">
-              <div className="settings-row">
-                <span>Canvas orientation</span>
-                <button
-                  type="button"
-                  className="mini-btn settings-orient-btn"
-                  onClick={onToggleOrientation}
-                >
-                  {isHorizontal ? (
-                    <>
-                      <ArrowLeftRight size={12} />
-                      LR
-                    </>
-                  ) : (
-                    <>
-                      <ArrowDownUp size={12} />
-                      TB
-                    </>
-                  )}
-                </button>
-              </div>
-
               <div className="settings-row">
                 <span>Visual style</span>
                 <button

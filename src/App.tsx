@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Download,
   FileImage,
-  FilePlus2,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
@@ -627,17 +626,26 @@ export const App: React.FC = () => {
     [handleUpdateDocument],
   );
 
+  const handleRequestDirectionChange = useCallback(
+    (nextDir: LayoutDirection) => {
+      const currentDir = doc.layout?.direction ?? 'TB';
+      if (nextDir === currentDir) return;
+      const hasPinned = doc.nodes.some((n) => n.pinned);
+      if (hasPinned) {
+        setPendingDirection(nextDir);
+      } else {
+        applyDirectionChange(nextDir, false);
+      }
+    },
+    [applyDirectionChange, doc.layout?.direction, doc.nodes],
+  );
+
   const handleToggleOrientation = useCallback(() => {
     const currentDir = doc.layout?.direction ?? 'TB';
     const nextDir: LayoutDirection =
       currentDir === 'TB' || currentDir === 'BT' ? 'LR' : 'TB';
-    const hasPinned = doc.nodes.some((n) => n.pinned);
-    if (hasPinned) {
-      setPendingDirection(nextDir);
-    } else {
-      applyDirectionChange(nextDir, false);
-    }
-  }, [applyDirectionChange, doc.layout?.direction, doc.nodes]);
+    handleRequestDirectionChange(nextDir);
+  }, [doc.layout?.direction, handleRequestDirectionChange]);
 
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -752,19 +760,6 @@ export const App: React.FC = () => {
             ))}
             <option value="__new__">+ New Starter Flowchart</option>
           </select>
-
-          <button
-            type="button"
-            className="top-btn"
-            onClick={() => {
-              applyValidDocument(createStarterDocument(), true);
-              setSelection({ kind: 'document' });
-            }}
-            title="New starter diagram"
-          >
-            <FilePlus2 size={14} />
-            New
-          </button>
 
           <button
             type="button"
@@ -887,7 +882,6 @@ export const App: React.FC = () => {
             selection={selection}
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
-            onToggleOrientation={handleToggleOrientation}
             onSelect={(sel) => {
               setSelection(sel);
               if (rightTab === 'diagnostics') setRightTab('inspector');
@@ -943,6 +937,7 @@ export const App: React.FC = () => {
             onFormatJson={handleFormatJson}
             onRevertJson={handleRevertJson}
             onUpdateDocument={handleUpdateDocument}
+            onRequestDirectionChange={handleRequestDirectionChange}
             onSelect={setSelection}
           />
         ) : (
@@ -960,8 +955,16 @@ export const App: React.FC = () => {
         >
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <h2 id="orientation-dialog-title" className="modal-title">
-              Flip orientation to{' '}
-              {pendingDirection === 'LR' ? 'Left → Right (LR)' : 'Top → Bottom (TB)'}?
+              Change orientation to{' '}
+              {(
+                {
+                  TB: 'Top → Bottom (TB)',
+                  LR: 'Left → Right (LR)',
+                  BT: 'Bottom → Top (BT)',
+                  RL: 'Right → Left (RL)',
+                } satisfies Record<LayoutDirection, string>
+              )[pendingDirection]}
+              ?
             </h2>
             <p className="modal-desc">
               This diagram has <strong>{pinnedCount}</strong> pinned{' '}

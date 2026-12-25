@@ -39,6 +39,7 @@ interface InspectorPanelProps {
   onFormatJson: () => void;
   onRevertJson: () => void;
   onUpdateDocument: (updater: (doc: GlyphDocument) => GlyphDocument) => void;
+  onRequestDirectionChange: (dir: LayoutDirection) => void;
   onSelect: (selection: Selection) => void;
 }
 
@@ -108,6 +109,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onFormatJson,
   onRevertJson,
   onUpdateDocument,
+  onRequestDirectionChange,
   onSelect,
 }) => {
   const [copied, setCopied] = useState(false);
@@ -780,15 +782,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             <select
               value={doc.layout?.direction ?? 'TB'}
               onChange={(e) => {
-                const direction = e.target.value as LayoutDirection;
-                onUpdateDocument((prev) => ({
-                  ...prev,
-                  layout: {
-                    algorithm: 'layered',
-                    ...prev.layout,
-                    direction,
-                  },
-                }));
+                onRequestDirectionChange(e.target.value as LayoutDirection);
               }}
             >
               {DIRECTIONS.map((d) => (
