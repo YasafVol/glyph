@@ -35,7 +35,13 @@ import {
   pointsToSvgPath,
 } from '../render/svgExport';
 
-export type CanvasTool = 'select' | 'process' | 'decision' | 'start' | 'note';
+export type CanvasTool =
+  | 'select'
+  | 'process'
+  | 'decision'
+  | 'start'
+  | 'io'
+  | 'note';
 
 interface DiagramCanvasProps {
   layout: LayoutResult | null;
@@ -886,6 +892,27 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
           title="Place Start / End pill"
         >
           <Circle size={14} />
+        </button>
+        <button
+          type="button"
+          className={`tool-btn ${tool === 'io' ? 'is-active' : ''}`}
+          onClick={() => setTool('io')}
+          title="Place Input / Output parallelogram"
+          aria-label="Place Input / Output parallelogram"
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <polygon points="6,5 22,5 18,19 2,19" />
+          </svg>
         </button>
         <button
           type="button"
