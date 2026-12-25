@@ -532,9 +532,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenEditor }) => {
             <span>Edit by human or AI.</span>
           </h1>
           <p className="hero-sub">
-            Glyph pairs an Excalidraw-style interactive canvas with a canonical,
-            versioned JSON graph AST—so your flowcharts, state machines, and
-            agent workflows stay structured, deterministic, and Git-reviewable.
+            <strong>
+              The spatial freedom of Excalidraw. The structured power of Mermaid.
+            </strong>{' '}
+            Don’t let blind layout forces decide what matters—express
+            importance, hierarchy, and boundaries in human terms, and keep that
+            structure intact across every human edit, AI iteration, and Git
+            diff.
           </p>
           <div className="hero-actions">
             <button
@@ -557,6 +561,41 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenEditor }) => {
               Browse Examples
             </button>
           </div>
+        </section>
+
+        {/* Core Value Strip */}
+        <section className="value-strip" aria-label="Why Glyph">
+          <article className="value-card">
+            <div className="value-card-head">
+              <Pencil size={15} />
+              <strong>Excalidraw’s Freedom</strong>
+            </div>
+            <p>
+              Drag, pin, bend, and sketch directly on an infinite canvas—without
+              fighting a rigid text DSL.
+            </p>
+          </article>
+          <article className="value-card">
+            <div className="value-card-head">
+              <Braces size={15} />
+              <strong>Mermaid’s Power</strong>
+            </div>
+            <p>
+              Versioned, diffable, schema-validated graph source that AI agents
+              and Git can read and patch cleanly.
+            </p>
+          </article>
+          <article className="value-card">
+            <div className="value-card-head">
+              <Layers size={15} />
+              <strong>Human Hierarchy, Maintained</strong>
+            </div>
+            <p>
+              Go beyond crossing-minimization forces: declare what’s central,
+              what comes first, and where boundaries sit—and preserve that
+              meaning as the diagram evolves.
+            </p>
+          </article>
         </section>
 
         {/* Interactive Split Showcase: Live Visual <-> Canonical JSON */}
