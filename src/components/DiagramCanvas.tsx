@@ -91,6 +91,7 @@ interface ViewTransform {
 
 interface DragState {
   mode: 'pan' | 'node' | 'resize' | 'edge-end' | 'new-edge' | 'waypoint';
+  clickedGroupId?: string;
   startClientX: number;
   startClientY: number;
   startViewX: number;
@@ -448,9 +449,16 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
       return;
     }
 
+    e.preventDefault();
+    const clickedGroupId =
+      (e.target as Element | null)
+        ?.closest('[data-group-id]')
+        ?.getAttribute('data-group-id') ?? undefined;
+
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     setDrag({
       mode: 'pan',
+      clickedGroupId,
       startClientX: e.clientX,
       startClientY: e.clientY,
       startViewX: view.x,
@@ -704,7 +712,11 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
   const handlePointerUp = () => {
     if (!drag) return;
     if (drag.mode === 'pan' && !drag.moved) {
-      onSelect({ kind: 'document' });
+      if (drag.clickedGroupId) {
+        onSelect({ kind: 'group', id: drag.clickedGroupId });
+      } else {
+        onSelect({ kind: 'document' });
+      }
     }
     if (drag.mode === 'node' && drag.moved && dragOffset && drag.nodeId) {
       onPinNode(drag.nodeId, { x: dragOffset.x, y: -dragOffset.y });
@@ -1622,12 +1634,9 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
               return (
                 <g
                   key={pg.id}
+                  data-group-id={pg.id}
                   data-group-kind={pg.group.kind}
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    onSelect({ kind: 'group', id: pg.id });
-                  }}
-                  style={{ cursor: 'pointer' }}
+                  style={{ cursor: drag?.mode === 'pan' ? 'grabbing' : 'grab' }}
                 >
                   {isSketch ? (
                     buildRoughGroupPaths(
@@ -1672,6 +1681,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                     fontWeight={labelWeight}
                     fontFamily={canvasFont}
                     fill="#475569"
+                    style={{ userSelect: 'none' }}
                   >
                     {pg.group.label}
                   </text>
@@ -1802,6 +1812,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                         fontWeight={500}
                         fontFamily={canvasFont}
                         fill={isSelected ? '#1d4ed8' : '#334155'}
+                        style={{ userSelect: 'none', pointerEvents: 'none' }}
                       >
                         {re.edge.label}
                       </text>

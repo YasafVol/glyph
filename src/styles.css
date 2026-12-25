@@ -439,6 +439,8 @@ body,
   display: block;
   cursor: grab;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .canvas-svg.is-panning {
