@@ -378,12 +378,21 @@ body,
   cursor: grabbing;
 }
 
-.canvas-stale-banner {
+.canvas-top-overlay {
   position: absolute;
-  top: 12px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  pointer-events: none;
+}
+
+.canvas-stale-banner {
   padding: 6px 12px;
   border-radius: 999px;
   background: var(--danger-soft);
@@ -391,7 +400,9 @@ body,
   color: var(--danger);
   font-size: 12px;
   font-weight: 500;
+  text-align: center;
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  pointer-events: auto;
 }
 
 .canvas-controls {
@@ -999,10 +1010,6 @@ body,
 
 /* Excalidraw-style floating canvas toolbar */
 .canvas-toolbar {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 5;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -1011,6 +1018,7 @@ body,
   background: rgba(255, 255, 255, 0.95);
   border: 1px solid var(--border-strong);
   box-shadow: 0 4px 14px rgba(15, 23, 42, 0.09);
+  pointer-events: auto;
 }
 
 .tool-btn {

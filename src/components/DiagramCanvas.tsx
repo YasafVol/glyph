@@ -845,13 +845,16 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
 
   return (
     <div className="canvas-shell" ref={containerRef}>
-      {/* Excalidraw-style Floating Canvas Toolbar */}
+      {/* Excalidraw-style Floating Canvas Toolbar & Stale Banner */}
       <div
-        className="canvas-toolbar"
+        className="canvas-top-overlay"
         style={{ top: settings.showRulers ? 32 : 12 }}
-        role="toolbar"
-        aria-label="Canvas drawing tools"
       >
+        <div
+          className="canvas-toolbar"
+          role="toolbar"
+          aria-label="Canvas drawing tools"
+        >
         <button
           type="button"
           className={`tool-btn ${tool === 'select' ? 'is-active' : ''}`}
@@ -949,11 +952,12 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
         </button>
       </div>
 
-      {hasValidationErrors && (
-        <div className="canvas-stale-banner">
-          Showing last valid diagram — fix JSON diagnostics to update
-        </div>
-      )}
+        {hasValidationErrors && (
+          <div className="canvas-stale-banner">
+            Showing last valid diagram — fix JSON diagnostics to update
+          </div>
+        )}
+      </div>
 
       {/* Inline label editor overlay */}
       {inlineEdit && (
