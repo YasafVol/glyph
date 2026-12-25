@@ -23,10 +23,23 @@ describe('inspectLayout', () => {
     const layout = await layoutDocument(doc);
     const report = inspectLayout(doc, layout);
 
-    expect(report.canvas.width).toBe(layout.width);
-    expect(report.canvas.height).toBe(layout.height);
+    const allX = [
+      ...layout.nodes.flatMap((n) => [n.x, n.x + n.width]),
+      ...layout.edges.flatMap((e) => e.points.map((p) => p.x)),
+    ];
+    const allY = [
+      ...layout.nodes.flatMap((n) => [n.y, n.y + n.height]),
+      ...layout.edges.flatMap((e) => e.points.map((p) => p.y)),
+    ];
+    const expectedWidth =
+      Math.ceil(Math.max(...allX) + 32) - Math.floor(Math.min(...allX) - 32);
+    const expectedHeight =
+      Math.ceil(Math.max(...allY) + 32) - Math.floor(Math.min(...allY) - 32);
+
+    expect(report.canvas.width).toBe(expectedWidth);
+    expect(report.canvas.height).toBe(expectedHeight);
     expect(report.canvas.aspectRatio).toBeCloseTo(
-      layout.width / layout.height,
+      expectedWidth / expectedHeight,
       2,
     );
     expect(report.metrics).toEqual({
@@ -406,5 +419,75 @@ describe('inspectLayout', () => {
     expect(orphans[0].ids).toEqual(['lonely']);
     expect(report.summary).toContain('Clean layout');
     expect(report.summary).toContain('1 info');
+  });
+
+  it('computes post-pin canvas bounds from positioned nodes, groups, and edge points', () => {
+    const doc: GlyphDocument = {
+      version: '0.1',
+      title: 'All-Pinned Layout',
+      groups: [{ id: 'g1', label: 'Core' }],
+      nodes: [
+        { id: 'a', label: 'A', pinned: true, position: { x: 100, y: 200 }, group: 'g1' },
+        { id: 'b', label: 'B', pinned: true, position: { x: 500, y: 0 }, group: 'g1' },
+      ],
+      edges: [{ id: 'e1', source: 'a', target: 'b' }],
+    };
+
+    // Simulate ELK returning a much wider pre-pin bounding box than the actual pinned geometry
+    const layout: LayoutResult = {
+      width: 4208,
+      height: 461,
+      nodes: [
+        { id: 'a', node: doc.nodes[0], x: 100, y: -200, width: 120, height: 60, pinned: true },
+        { id: 'b', node: doc.nodes[1], x: 500, y: 0, width: 140, height: 60, pinned: true },
+      ],
+      groups: [
+        { id: 'g1', group: doc.groups![0], x: 80, y: -230, width: 580, height: 310 },
+      ],
+      edges: [
+        {
+          id: 'e1',
+          edge: doc.edges[0],
+          points: [
+            { x: 220, y: -170 },
+            { x: 400, y: -300 },
+            { x: 500, y: 30 },
+          ],
+          sourceSide: 'east',
+          targetSide: 'west',
+        },
+      ],
+    };
+
+    const report = inspectLayout(doc, layout);
+
+    // X extents: minX = 80 (group), maxX = 660 (group) => [48, 692] => width 644
+    // Y extents: minY = -300 (edge waypoint), maxY = 80 (group) => [-332, 112] => height 444
+    expect(report.canvas.width).toBe(644);
+    expect(report.canvas.height).toBe(444);
+    expect(report.canvas.aspectRatio).toBe(Math.round((644 / 444) * 100) / 100);
+  });
+
+  it('falls back to layout.width and layout.height when layout has no elements', () => {
+    const doc: GlyphDocument = {
+      version: '0.1',
+      title: 'Empty Layout',
+      nodes: [],
+      edges: [],
+    };
+    const layout: LayoutResult = {
+      width: 800,
+      height: 600,
+      nodes: [],
+      edges: [],
+      groups: [],
+    };
+
+    const report = inspectLayout(doc, layout);
+    expect(report.canvas).toEqual({
+      width: 800,
+      height: 600,
+      aspectRatio: Math.round((800 / 600) * 100) / 100,
+    });
   });
 });

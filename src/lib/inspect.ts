@@ -74,6 +74,7 @@ const NODE_OVERLAP_TOLERANCE = 2;
 const EDGE_NODE_INSET = 2;
 const SHARED_ENDPOINT_EPS = 1;
 const PINNED_GROUP_GAP_THRESHOLD = 180;
+const CANVAS_PADDING = 32;
 
 function boxesOverlap(a: Box, b: Box, tolerance = 0): boolean {
   return (
@@ -178,6 +179,53 @@ function estimateLabelBox(pos: Point, label: string): Box {
 function toCartesianY(svgY: number): number {
   const y = -svgY;
   return Object.is(y, -0) ? 0 : y;
+}
+
+function computeCanvasBounds(layout: LayoutResult): {
+  width: number;
+  height: number;
+  aspectRatio: number;
+} {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+
+  const include = (x: number, y: number) => {
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+  };
+
+  for (const n of layout.nodes) {
+    include(n.x, n.y);
+    include(n.x + n.width, n.y + n.height);
+  }
+  for (const g of layout.groups) {
+    include(g.x, g.y);
+    include(g.x + g.width, g.y + g.height);
+  }
+  for (const e of layout.edges) {
+    for (const p of e.points) {
+      include(p.x, p.y);
+    }
+  }
+
+  let width: number;
+  let height: number;
+  if (Number.isFinite(minX) && Number.isFinite(minY)) {
+    width = Math.ceil(maxX + CANVAS_PADDING) - Math.floor(minX - CANVAS_PADDING);
+    height = Math.ceil(maxY + CANVAS_PADDING) - Math.floor(minY - CANVAS_PADDING);
+  } else {
+    width = layout.width;
+    height = layout.height;
+  }
+
+  const aspectRatio =
+    height > 0 ? Math.round((width / height) * 100) / 100 : 0;
+
+  return { width, height, aspectRatio };
 }
 
 function buildSummary(
@@ -434,15 +482,8 @@ export function inspectLayout(
     pinnedOutsideGroupCount,
   };
 
-  const aspectRatio =
-    layout.height > 0 ? Math.round((layout.width / layout.height) * 100) / 100 : 0;
-
   return {
-    canvas: {
-      width: layout.width,
-      height: layout.height,
-      aspectRatio,
-    },
+    canvas: computeCanvasBounds(layout),
     nodes,
     metrics,
     issues,
