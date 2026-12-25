@@ -1090,6 +1090,88 @@ body,
   margin: 0 4px;
 }
 
+/* Contextual selection toolbar (position is computed in SelectionToolbar) */
+.selection-toolbar {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  padding: 4px 6px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.09);
+}
+
+.selection-select {
+  height: 28px;
+  padding: 0 4px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.selection-select.is-group {
+  max-width: 120px;
+}
+
+.selection-pill {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.selection-pill:hover {
+  background: var(--surface-alt);
+}
+
+.selection-pill.is-primary {
+  background: var(--accent-soft);
+  border-color: #93c5fd;
+  color: var(--accent);
+}
+
+.selection-pill.is-secondary {
+  color: var(--text-muted);
+}
+
+.selection-marker-glyph {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.tool-btn.is-pinned {
+  background: var(--warn-soft);
+  border-color: #fcd34d;
+  color: var(--warn);
+}
+
+.tool-btn.is-pinned:hover:not(:disabled) {
+  background: #fef3c7;
+}
+
+.tool-btn.is-danger:hover:not(:disabled) {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
 .canvas-svg.is-placing {
   cursor: crosshair;
 }

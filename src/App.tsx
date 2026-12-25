@@ -22,6 +22,7 @@ import { DiagramCanvas } from './components/DiagramCanvas';
 import { InspectorPanel, type RightTab } from './components/InspectorPanel';
 import { LandingPage } from './components/LandingPage';
 import { OutlinePanel } from './components/OutlinePanel';
+import type { EdgePatch, NodePatch } from './components/SelectionToolbar';
 import { layoutDocument } from './layout/elkLayout';
 import { createStarterDocument, EXAMPLE_PRESETS } from './model/examples';
 import type {
@@ -145,6 +146,17 @@ function slugify(title: string): string {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '') || 'diagram'
   );
+}
+
+function applyPatch<T extends object>(
+  target: T,
+  patch: Partial<Omit<T, 'id'>>,
+): T {
+  const next: T = { ...target, ...patch };
+  for (const key of Object.keys(patch) as (keyof T)[]) {
+    if (next[key] === undefined) delete next[key];
+  }
+  return next;
 }
 
 export const App: React.FC = () => {
@@ -818,6 +830,36 @@ export const App: React.FC = () => {
     [handleUpdateDocument],
   );
 
+  // A patch key set to undefined removes that field from the canonical JSON.
+  const handleUpdateNode = useCallback(
+    (nodeId: string, patch: NodePatch) => {
+      handleUpdateDocument((prev) => ({
+        ...prev,
+        nodes: prev.nodes.map((n) =>
+          n.id === nodeId ? applyPatch(n, patch) : n,
+        ),
+      }));
+    },
+    [handleUpdateDocument],
+  );
+
+  const handleUpdateEdge = useCallback(
+    (edgeId: string, patch: EdgePatch) => {
+      handleUpdateDocument((prev) => ({
+        ...prev,
+        edges: prev.edges.map((e) =>
+          e.id === edgeId ? applyPatch(e, patch) : e,
+        ),
+      }));
+    },
+    [handleUpdateDocument],
+  );
+
+  const handleClearEdgeWaypoints = useCallback(
+    (edgeId: string) => handleUpdateEdgeWaypoints(edgeId, []),
+    [handleUpdateEdgeWaypoints],
+  );
+
   const handleResetLayout = useCallback(() => {
     handleUpdateDocument((prev) => ({
       ...prev,
@@ -1230,6 +1272,13 @@ export const App: React.FC = () => {
             onSetEdgeSide={handleSetEdgeSide}
             onUpdateEdgeWaypoints={handleUpdateEdgeWaypoints}
             onResetLayout={handleResetLayout}
+            groups={doc.groups ?? []}
+            onUpdateNode={handleUpdateNode}
+            onUpdateEdge={handleUpdateEdge}
+            onTogglePinNode={handleTogglePinNode}
+            onDuplicateNode={handleDuplicateNode}
+            onDeleteSelected={handleDeleteSelection}
+            onClearEdgeWaypoints={handleClearEdgeWaypoints}
           />
         </section>
 

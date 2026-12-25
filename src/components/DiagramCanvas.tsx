@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type {
   EditorSettings,
+  GlyphGroup,
   LayoutResult,
   NodeKind,
   Point,
@@ -34,6 +35,11 @@ import {
   getNodePalette,
   pointsToSvgPath,
 } from '../render/svgExport';
+import {
+  SelectionToolbar,
+  type AnchorRect,
+  type SelectionToolbarActions,
+} from './SelectionToolbar';
 
 export type CanvasTool =
   | 'select'
@@ -43,7 +49,8 @@ export type CanvasTool =
   | 'io'
   | 'note';
 
-interface DiagramCanvasProps {
+interface DiagramCanvasProps extends SelectionToolbarActions {
+  groups: GlyphGroup[];
   layout: LayoutResult | null;
   selection: Selection;
   settings: EditorSettings;
@@ -123,6 +130,25 @@ function getCardinalPoints(node: PositionedNode): Record<PortSide, Point> {
   };
 }
 
+/** Point halfway along a polyline, measured by length. */
+function polylineMidpoint(points: Point[]): Point | undefined {
+  const lengths = points
+    .slice(1)
+    .map((p, i) => Math.hypot(p.x - points[i].x, p.y - points[i].y));
+  let remaining = lengths.reduce((sum, l) => sum + l, 0) / 2;
+  for (let i = 0; i < lengths.length; i += 1) {
+    if (remaining <= lengths[i] && lengths[i] > 0) {
+      const t = remaining / lengths[i];
+      return {
+        x: points[i].x + (points[i + 1].x - points[i].x) * t,
+        y: points[i].y + (points[i + 1].y - points[i].y) * t,
+      };
+    }
+    remaining -= lengths[i];
+  }
+  return points[0];
+}
+
 function nearestSide(node: PositionedNode, worldPt: Point): PortSide {
   const pts = getCardinalPoints(node);
   let bestSide: PortSide = 'north';
@@ -159,8 +185,16 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
   onSetEdgeSide,
   onUpdateEdgeWaypoints,
   onResetLayout,
+  groups,
+  onUpdateNode,
+  onUpdateEdge,
+  onTogglePinNode,
+  onDuplicateNode,
+  onDeleteSelected,
+  onClearEdgeWaypoints,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const topOverlayRef = useRef<HTMLDivElement | null>(null);
   const [viewport, setViewport] = useState<{ width: number; height: number }>({
     width: 800,
     height: 600,
@@ -1045,10 +1079,54 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
       ? layout.edges.find((e) => e.id === selection.id)
       : undefined;
 
+  // Floating selection toolbar: hidden while placing, editing, or dragging
+  // (a bare press on empty canvas is not a drag until the pointer moves).
+  const toolbarSelection = (() => {
+    if (!layout || tool !== 'select' || inlineEdit) return null;
+    if (drag && (drag.mode !== 'pan' || drag.moved)) return null;
+
+    const toScreen = (left: number, top: number, w = 0, h = 0): AnchorRect => ({
+      left: left * view.scale + view.x,
+      top: top * view.scale + view.y,
+      right: (left + w) * view.scale + view.x,
+      bottom: (top + h) * view.scale + view.y,
+    });
+    const onScreen = (r: AnchorRect) =>
+      r.right >= rulerLeft &&
+      r.left <= viewport.width &&
+      r.bottom >= rulerTop &&
+      r.top <= viewport.height;
+
+    if (selection.kind === 'node') {
+      const pn = layout.nodes.find((n) => n.id === selection.id);
+      if (!pn) return null;
+      const anchor = toScreen(pn.x, pn.y, pn.width, pn.height);
+      return onScreen(anchor)
+        ? { target: { kind: 'node' as const, node: pn.node }, anchor }
+        : null;
+    }
+    if (selectedEdgeObj) {
+      const mid =
+        selectedEdgeObj.labelPosition ??
+        polylineMidpoint(selectedEdgeObj.points);
+      if (!mid) return null;
+      // Pad by half a label so the pill clears the label and bend handle.
+      const anchor = toScreen(mid.x, mid.y - 10, 0, 20);
+      return onScreen(anchor)
+        ? {
+            target: { kind: 'edge' as const, edge: selectedEdgeObj.edge },
+            anchor,
+          }
+        : null;
+    }
+    return null;
+  })();
+
   return (
     <div className="canvas-shell" ref={containerRef}>
       {/* Excalidraw-style Floating Canvas Toolbar & Stale Banner */}
       <div
+        ref={topOverlayRef}
         className="canvas-top-overlay"
         style={{ top: settings.showRulers ? 32 : 12 }}
       >
@@ -1181,6 +1259,23 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
           </div>
         )}
       </div>
+
+      {toolbarSelection && (
+        <SelectionToolbar
+          {...toolbarSelection}
+          groups={groups}
+          viewport={viewport}
+          insetLeft={rulerLeft}
+          insetTop={rulerTop}
+          avoidRef={topOverlayRef}
+          onUpdateNode={onUpdateNode}
+          onUpdateEdge={onUpdateEdge}
+          onTogglePinNode={onTogglePinNode}
+          onDuplicateNode={onDuplicateNode}
+          onDeleteSelected={onDeleteSelected}
+          onClearEdgeWaypoints={onClearEdgeWaypoints}
+        />
+      )}
 
       {/* Inline label editor overlay */}
       {inlineEdit && (
