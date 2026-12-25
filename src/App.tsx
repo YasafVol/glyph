@@ -5,14 +5,13 @@ import {
   ArrowLeftRight,
   Check,
   CheckCircle2,
+  Code2,
   Copy,
   Download,
   FileImage,
   Image,
   PanelLeftClose,
   PanelLeftOpen,
-  PanelRightClose,
-  PanelRightOpen,
   Pin,
   RotateCcw,
   Upload,
@@ -164,7 +163,7 @@ export const App: React.FC = () => {
     window.location.hash.startsWith('#/editor') ? 'editor' : 'landing',
   );
   const [leftPaneOpen, setLeftPaneOpen] = useState(true);
-  const [rightPaneOpen, setRightPaneOpen] = useState(true);
+  const [rightPaneOpen, setRightPaneOpen] = useState(false);
   const [doc, setDoc] = useState<GlyphDocument>(() => loadInitialDocument());
   const [rawJson, setRawJson] = useState<string>(() =>
     serializeDocument(loadInitialDocument()),
@@ -172,7 +171,7 @@ export const App: React.FC = () => {
   const [diagnostics, setDiagnostics] = useState<Diagnostic[]>([]);
   const [layout, setLayout] = useState<LayoutResult | null>(null);
   const [selection, setSelection] = useState<Selection>({ kind: 'document' });
-  const [rightTab, setRightTab] = useState<RightTab>('inspector');
+  const [rightTab, setRightTab] = useState<RightTab>('json');
   const [fitSignal, setFitSignal] = useState(0);
   const [settings, setSettings] = useState<EditorSettings>(() =>
     loadInitialSettings(),
@@ -602,7 +601,6 @@ export const App: React.FC = () => {
       ],
     }));
     setSelection({ kind: 'node', id });
-    setRightTab('inspector');
   }, [doc.nodes, handleUpdateDocument]);
 
   const handleAddEdge = useCallback(() => {
@@ -627,7 +625,6 @@ export const App: React.FC = () => {
       ],
     }));
     setSelection({ kind: 'edge', id });
-    setRightTab('inspector');
   }, [doc.edges, doc.nodes, handleUpdateDocument, selection]);
 
   const handleAddGroup = useCallback(() => {
@@ -641,7 +638,6 @@ export const App: React.FC = () => {
       ],
     }));
     setSelection({ kind: 'group', id });
-    setRightTab('inspector');
   }, [doc.groups, handleUpdateDocument]);
 
   const handlePinNode = useCallback(
@@ -1014,7 +1010,13 @@ export const App: React.FC = () => {
     downloadBlob(pngBlob, `${slugify(doc.title)}.png`, 'image/png');
   };
 
+  const handleRenameDocument = useCallback(
+    (title: string) => handleUpdateDocument((prev) => ({ ...prev, title })),
+    [handleUpdateDocument],
+  );
+
   const errorCount = diagnostics.filter((d) => d.severity === 'error').length;
+  const warnCount = diagnostics.filter((d) => d.severity === 'warning').length;
   const currentDirection: LayoutDirection = doc.layout?.direction ?? 'TB';
   const isHorizontal = currentDirection === 'LR' || currentDirection === 'RL';
   const pinnedCount = doc.nodes.filter((n) => n.pinned).length;
@@ -1199,23 +1201,23 @@ export const App: React.FC = () => {
 
           <button
             type="button"
-            className="icon-btn pane-toggle-btn"
+            className={`top-btn code-toggle-btn ${
+              rightPaneOpen ? 'is-active' : ''
+            }`}
             onClick={() => setRightPaneOpen((o) => !o)}
-            title={
-              rightPaneOpen
-                ? 'Collapse inspector pane'
-                : 'Expand inspector pane'
-            }
-            aria-label={
-              rightPaneOpen
-                ? 'Collapse inspector pane'
-                : 'Expand inspector pane'
-            }
+            title={`${rightPaneOpen ? 'Hide' : 'Show'} Code / JSON and Diagnostics drawer`}
+            aria-expanded={rightPaneOpen}
           >
-            {rightPaneOpen ? (
-              <PanelRightClose size={16} />
-            ) : (
-              <PanelRightOpen size={16} />
+            <Code2 size={14} />
+            Code / JSON
+            {(errorCount > 0 || warnCount > 0) && (
+              <span
+                className={`code-toggle-dot ${
+                  errorCount > 0 ? 'is-err' : 'is-warn'
+                }`}
+                role="img"
+                aria-label={errorCount > 0 ? 'Has errors' : 'Has warnings'}
+              />
             )}
           </button>
         </div>
@@ -1231,10 +1233,8 @@ export const App: React.FC = () => {
             selection={selection}
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
-            onSelect={(sel) => {
-              setSelection(sel);
-              if (rightTab === 'diagnostics') setRightTab('inspector');
-            }}
+            onSelect={setSelection}
+            onRenameDocument={handleRenameDocument}
             onAddNode={handleAddNode}
             onAddEdge={handleAddEdge}
             onAddGroup={handleAddGroup}
@@ -1286,16 +1286,11 @@ export const App: React.FC = () => {
           <InspectorPanel
             activeTab={rightTab}
             onTabChange={setRightTab}
-            doc={doc}
             rawJson={rawJson}
             diagnostics={diagnostics}
-            selection={selection}
             onRawJsonChange={handleRawJsonChange}
             onFormatJson={handleFormatJson}
             onRevertJson={handleRevertJson}
-            onUpdateDocument={handleUpdateDocument}
-            onRequestDirectionChange={handleRequestDirectionChange}
-            onSelect={setSelection}
           />
         ) : (
           <div className="pane-collapsed" />

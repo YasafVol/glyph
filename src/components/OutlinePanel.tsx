@@ -17,6 +17,7 @@ interface OutlinePanelProps {
   settings: EditorSettings;
   onUpdateSettings: (patch: Partial<EditorSettings>) => void;
   onSelect: (selection: Selection) => void;
+  onRenameDocument: (title: string) => void;
   onAddNode: () => void;
   onAddEdge: () => void;
   onAddGroup: () => void;
@@ -28,6 +29,7 @@ export const OutlinePanel: React.FC<OutlinePanelProps> = ({
   settings,
   onUpdateSettings,
   onSelect,
+  onRenameDocument,
   onAddNode,
   onAddEdge,
   onAddGroup,
@@ -39,8 +41,7 @@ export const OutlinePanel: React.FC<OutlinePanelProps> = ({
   return (
     <aside className="pane pane-left">
       <div className="pane-section">
-        <button
-          type="button"
+        <div
           className={`outline-doc-btn ${
             selection.kind === 'document' || selection.kind === 'none'
               ? 'is-selected'
@@ -50,12 +51,31 @@ export const OutlinePanel: React.FC<OutlinePanelProps> = ({
         >
           <FileCode2 size={15} />
           <div className="outline-doc-meta">
-            <span className="outline-doc-title">{doc.title}</span>
+            {/* Uncontrolled so the title commits once, as a single undo step. */}
+            <input
+              key={doc.title}
+              type="text"
+              className="outline-doc-title"
+              aria-label="Diagram title"
+              title="Rename diagram"
+              defaultValue={doc.title}
+              onFocus={() => onSelect({ kind: 'document' })}
+              onBlur={(e) => {
+                const title = e.target.value.trim();
+                if (title && title !== doc.title) onRenameDocument(title);
+                else e.target.value = doc.title;
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur();
+                // The global Escape handler blurs; restore before it does.
+                if (e.key === 'Escape') e.currentTarget.value = doc.title;
+              }}
+            />
             <span className="outline-doc-sub">
               {doc.type ?? 'flowchart'} · {currentDir}
             </span>
           </div>
-        </button>
+        </div>
       </div>
 
       <div className="pane-scroll">
