@@ -1,6 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Bot,
   Braces,
   GitBranch,
   Layers,
@@ -12,7 +13,10 @@ import {
   Waypoints,
 } from 'lucide-react';
 import iconUrl from '../../assets/icon.svg';
-import { EXAMPLE_PRESETS } from '../model/examples';
+import { layoutDocument } from '../layout/elkLayout';
+import { EXAMPLE_PRESETS, type ExamplePreset } from '../model/examples';
+import { buildStandaloneSvg } from '../render/svgExport';
+import { AgentSetupModal } from './AgentSetupModal';
 
 const GitHubIcon: React.FC<{ size?: number }> = ({ size = 15 }) => (
   <svg
@@ -69,33 +73,192 @@ const ExampleThumbnail: React.FC<{ presetKey: string }> = ({ presetKey }) => {
     case 'web-architecture':
       return (
         <svg viewBox="0 0 240 112" className="ex-thumb-svg" aria-hidden="true">
-          <rect x="44" y="22" width="54" height="68" rx="6" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.2" strokeDasharray="3 2" />
-          <rect x="108" y="22" width="52" height="68" rx="6" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.2" strokeDasharray="3 2" />
-          <rect x="170" y="16" width="58" height="80" rx="6" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.2" strokeDasharray="3 2" />
-          <path d="M 36 56 L 52 56 M 90 56 L 116 56 M 152 44 L 180 34 M 152 56 L 180 56 M 152 68 L 180 78" fill="none" stroke="#94a3b8" strokeWidth="1.4" />
-          <polygon points="10,48 36,48 32,64 6,64" fill="#f5f3ff" stroke="#8b5cf6" strokeWidth="1.3" />
-          <rect x="52" y="46" width="38" height="20" rx="4" fill="#ffffff" stroke="#64748b" strokeWidth="1.3" />
-          <rect x="116" y="34" width="36" height="16" rx="4" fill="#ffffff" stroke="#64748b" strokeWidth="1.3" />
-          <rect x="116" y="60" width="36" height="16" rx="4" fill="#ffffff" stroke="#64748b" strokeWidth="1.3" />
-          <rect x="180" y="26" width="38" height="15" rx="4" fill="#ffffff" stroke="#64748b" strokeWidth="1.3" />
-          <rect x="180" y="48" width="38" height="15" rx="4" fill="#ffffff" stroke="#64748b" strokeWidth="1.3" />
-          <rect x="180" y="70" width="38" height="15" rx="4" fill="#f5f3ff" stroke="#8b5cf6" strokeWidth="1.3" />
+          <path d="M 42 34 L 60 34 M 100 34 L 116 34 M 164 34 L 188 34 M 164 42 L 176 42 L 176 82 L 188 82 M 164 90 L 188 90" fill="none" stroke="#94a3b8" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M 140 46 L 140 74" fill="none" stroke="#94a3b8" strokeWidth="1.5" strokeDasharray="4 3" />
+          <polygon points="16,22 46,22 38,46 8,46" fill="#f5f3ff" stroke="#8b5cf6" strokeWidth="1.6" />
+          <polygon points="80,16 100,34 80,52 60,34" fill="#eff6ff" stroke="#3b82f6" strokeWidth="1.6" />
+          <rect x="116" y="22" width="48" height="24" rx="5" fill="#ffffff" stroke="#64748b" strokeWidth="1.6" />
+          <rect x="116" y="74" width="48" height="24" rx="5" fill="#ffffff" stroke="#64748b" strokeWidth="1.6" />
+          <rect x="188" y="22" width="44" height="24" rx="5" fill="#fffbeb" stroke="#f59e0b" strokeWidth="1.6" />
+          <rect x="188" y="74" width="44" height="24" rx="5" fill="#ecfdf5" stroke="#10b981" strokeWidth="1.6" />
         </svg>
       );
     case 'konigsberg-bridges':
     default:
       return (
         <svg viewBox="0 0 240 112" className="ex-thumb-svg" aria-hidden="true">
-          <path d="M 52 46 L 52 24 L 94 24 M 68 48 L 68 32 L 94 32" fill="none" stroke="#94a3b8" strokeWidth="1.4" />
-          <path d="M 52 68 L 52 92 L 94 92 M 68 66 L 68 84 L 94 84" fill="none" stroke="#94a3b8" strokeWidth="1.4" />
-          <path d="M 86 57 L 154 57 M 146 28 L 180 28 L 180 46 M 146 88 L 180 88 L 180 68" fill="none" stroke="#94a3b8" strokeWidth="1.4" />
-          <rect x="94" y="18" width="52" height="18" rx="4" fill="#ffffff" stroke="#64748b" strokeWidth="1.4" />
-          <polygon points="58,42 86,57 58,72 30,57" fill="#eff6ff" stroke="#3b82f6" strokeWidth="1.5" />
-          <rect x="154" y="47" width="52" height="20" rx="4" fill="#ffffff" stroke="#64748b" strokeWidth="1.4" />
-          <rect x="94" y="78" width="52" height="18" rx="4" fill="#ffffff" stroke="#64748b" strokeWidth="1.4" />
+          <path d="M 44 38 L 44 11 L 96 11 M 59 47 L 59 25 L 96 25 M 44 74 L 44 101 L 96 101 M 59 65 L 59 87 L 96 87 M 74 56 L 168 56 M 148 18 L 196 18 L 196 44 M 148 94 L 196 94 L 196 68" fill="none" stroke="#94a3b8" strokeWidth="1.6" strokeLinejoin="round" />
+          <rect x="96" y="5" width="52" height="26" rx="5" fill="#ecfdf5" stroke="#10b981" strokeWidth="1.6" />
+          <rect x="96" y="81" width="52" height="26" rx="5" fill="#ecfdf5" stroke="#10b981" strokeWidth="1.6" />
+          <rect x="168" y="44" width="56" height="24" rx="5" fill="#ffffff" stroke="#64748b" strokeWidth="1.6" />
+          <polygon points="44,36 74,56 44,76 14,56" fill="#eff6ff" stroke="#3b82f6" strokeWidth="1.6" />
+          <g fontSize="12" fontWeight="700" textAnchor="middle">
+            <text x="122" y="22" fill="#065f46">A</text>
+            <text x="44" y="60" fill="#1e3a8a">B</text>
+            <text x="196" y="60" fill="#0f172a">C</text>
+            <text x="122" y="98" fill="#065f46">D</text>
+          </g>
         </svg>
       );
   }
+};
+
+const GALLERY_KEYS = [
+  'flowchart-basic',
+  'agent-workflow',
+  'tcp-state-machine',
+  'web-architecture',
+  'konigsberg-bridges',
+];
+
+const GALLERY_PRESETS = EXAMPLE_PRESETS.filter((p) =>
+  GALLERY_KEYS.includes(p.key),
+);
+
+const COMPARISONS = [
+  {
+    id: 'tca',
+    label: 'TCA Cycle & ETC',
+    unpinned: 'tca-cycle-unpinned',
+    pinned: 'tca-cycle-pinned',
+    caption:
+      'blind auto-layout collapses the Krebs ring into a tall ladder; semantic pinning restores the clockwise cycle, highlights the 3 pacemakers, and aligns SDH / Complex II against the inner mitochondrial membrane.',
+  },
+  {
+    id: 'glycolysis',
+    label: 'Glycolysis',
+    unpinned: 'glycolysis-unpinned',
+    pinned: 'glycolysis-pinned',
+    caption:
+      'blind auto-layout treats every reaction and regulator alike; semantic pinning emphasizes the pacemaker enzymes, separates allosteric feedback from the main pathway, and marks the Cytosol / Mitochondria boundary.',
+  },
+];
+
+const findPreset = (key: string): ExamplePreset => {
+  const preset = EXAMPLE_PRESETS.find((p) => p.key === key);
+  if (!preset) throw new Error(`Unknown example preset: ${key}`);
+  return preset;
+};
+
+const renderPresetImage = async (key: string): Promise<[string, string]> => {
+  const { document: doc } = findPreset(key);
+  const svg = buildStandaloneSvg(doc, await layoutDocument(doc));
+  // An <img> keeps each export's marker ids isolated from the rest of the page.
+  return [key, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`];
+};
+
+const PinningComparison: React.FC<{
+  onOpenEditor: (presetKey?: string) => void;
+}> = ({ onOpenEditor }) => {
+  const [activeId, setActiveId] = useState(COMPARISONS[0].id);
+  const [images, setImages] = useState<Record<string, string>>({});
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const keys = COMPARISONS.flatMap((c) => [c.unpinned, c.pinned]);
+    Promise.all(keys.map(renderPresetImage))
+      .then((entries) => {
+        if (!cancelled) setImages(Object.fromEntries(entries));
+      })
+      .catch((error) => {
+        console.error('Failed to render comparison previews', error);
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const active = COMPARISONS.find((c) => c.id === activeId) ?? COMPARISONS[0];
+  const { nodes, edges } = findPreset(active.pinned).document;
+
+  const panels = [
+    {
+      key: active.unpinned,
+      title: 'Unpinned Baseline',
+      note: 'Blind Auto-Layout',
+      isPinned: false,
+    },
+    {
+      key: active.pinned,
+      title: 'Semantic Pinned',
+      note: 'Importance + Spatial Anchors',
+      isPinned: true,
+    },
+  ];
+
+  return (
+    <div className="compare-card">
+      <div className="compare-bar">
+        <span className="compare-title">Before / After semantic pinning</span>
+        <div
+          className="compare-switch"
+          role="group"
+          aria-label="Comparison diagram"
+        >
+          {COMPARISONS.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              className={c.id === active.id ? 'is-active' : ''}
+              aria-pressed={c.id === active.id}
+              onClick={() => setActiveId(c.id)}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="compare-panels">
+        {panels.map((panel) => (
+          <figure
+            key={panel.key}
+            className={`compare-panel ${panel.isPinned ? 'is-pinned' : ''}`}
+          >
+            <figcaption>
+              <strong>{panel.title}</strong>
+              <span>{panel.note}</span>
+            </figcaption>
+            {images[panel.key] ? (
+              <img
+                className="compare-img"
+                src={images[panel.key]}
+                alt={`${findPreset(panel.key).name} diagram`}
+              />
+            ) : failed ? (
+              <div className="compare-img compare-error">
+                Preview unavailable
+              </div>
+            ) : (
+              <div
+                className="compare-img compare-skeleton"
+                role="status"
+                aria-label="Rendering preview"
+              />
+            )}
+            <button
+              type="button"
+              className={`top-btn ${panel.isPinned ? 'is-primary' : ''}`}
+              onClick={() => onOpenEditor(panel.key)}
+              aria-label={`Open ${findPreset(panel.key).name} in editor`}
+            >
+              Open in Editor
+              <ArrowRight size={13} />
+            </button>
+          </figure>
+        ))}
+      </div>
+
+      <p className="compare-caption">
+        <strong>
+          Same {nodes.length} nodes &amp; {edges.length} edges
+        </strong>{' '}
+        — {active.caption}
+      </p>
+    </div>
+  );
 };
 
 interface LandingPageProps {
@@ -126,6 +289,7 @@ const toCartesianY = (svgY: number) => Math.round(210 - svgY);
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onOpenEditor }) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const [agentSetupOpen, setAgentSetupOpen] = useState(false);
   const [nodes, setNodes] = useState<MiniNode[]>(INITIAL_NODES);
   const [retryBend, setRetryBend] = useState<{ x: number; y: number; custom: boolean }>({
     ...INITIAL_RETRY_BEND,
@@ -251,10 +415,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenEditor }) => {
               rel="noreferrer"
               className="top-btn"
               style={{ textDecoration: 'none' }}
+              aria-label="Star on GitHub"
             >
               <GitHubIcon size={14} />
-              Star on GitHub
+              <span className="landing-nav-github-label">Star on GitHub</span>
             </a>
+            <button
+              type="button"
+              className="top-btn"
+              onClick={() => setAgentSetupOpen(true)}
+              title="Connect AI agents via MCP"
+              aria-haspopup="dialog"
+            >
+              <Bot size={14} />
+              AI / MCP
+            </button>
             <button
               type="button"
               className="top-btn is-primary"
@@ -557,8 +732,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenEditor }) => {
             </p>
           </div>
 
+          <PinningComparison onOpenEditor={onOpenEditor} />
+
           <div className="examples-grid">
-            {EXAMPLE_PRESETS.map((preset) => (
+            {GALLERY_PRESETS.map((preset) => (
               <button
                 key={preset.key}
                 type="button"
@@ -686,6 +863,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenEditor }) => {
           Star on GitHub (YasafVol/glyph)
         </a>
       </footer>
+
+      {agentSetupOpen && (
+        <AgentSetupModal onClose={() => setAgentSetupOpen(false)} />
+      )}
     </div>
   );
 };
