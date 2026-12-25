@@ -297,6 +297,85 @@ function buildSideAnchoredRoute(
 
   const candidates: Point[][] = [];
 
+  if (sourceSide === targetSide) {
+    const clearances = [0, 16, 32, 48, 72];
+    if (sourceSide === 'north') {
+      const baseRail = Math.min(s1.y, e1.y, from.y - stub, to.y - stub);
+      const minX = Math.min(start.x, end.x);
+      const maxX = Math.max(start.x, end.x);
+      const rails = new Set<number>(clearances.map((c) => baseRail - c));
+      for (const box of obstacles) {
+        if (box.maxX > minX && box.minX < maxX && box.minY < baseRail) {
+          rails.add(box.minY - 4);
+        }
+      }
+      rails.add(Math.min(baseRail, allMinY));
+      for (const railY of rails) {
+        candidates.push(
+          simplifyOrthogonal([start, { x: start.x, y: railY }, { x: end.x, y: railY }, end]),
+        );
+      }
+    } else if (sourceSide === 'south') {
+      const baseRail = Math.max(
+        s1.y,
+        e1.y,
+        from.y + from.height + stub,
+        to.y + to.height + stub,
+      );
+      const minX = Math.min(start.x, end.x);
+      const maxX = Math.max(start.x, end.x);
+      const rails = new Set<number>(clearances.map((c) => baseRail + c));
+      for (const box of obstacles) {
+        if (box.maxX > minX && box.minX < maxX && box.maxY > baseRail) {
+          rails.add(box.maxY + 4);
+        }
+      }
+      rails.add(Math.max(baseRail, allMaxY));
+      for (const railY of rails) {
+        candidates.push(
+          simplifyOrthogonal([start, { x: start.x, y: railY }, { x: end.x, y: railY }, end]),
+        );
+      }
+    } else if (sourceSide === 'west') {
+      const baseRail = Math.min(s1.x, e1.x, from.x - stub, to.x - stub);
+      const minY = Math.min(start.y, end.y);
+      const maxY = Math.max(start.y, end.y);
+      const rails = new Set<number>(clearances.map((c) => baseRail - c));
+      for (const box of obstacles) {
+        if (box.maxY > minY && box.minY < maxY && box.minX < baseRail) {
+          rails.add(box.minX - 4);
+        }
+      }
+      rails.add(Math.min(baseRail, allMinX));
+      for (const railX of rails) {
+        candidates.push(
+          simplifyOrthogonal([start, { x: railX, y: start.y }, { x: railX, y: end.y }, end]),
+        );
+      }
+    } else {
+      const baseRail = Math.max(
+        s1.x,
+        e1.x,
+        from.x + from.width + stub,
+        to.x + to.width + stub,
+      );
+      const minY = Math.min(start.y, end.y);
+      const maxY = Math.max(start.y, end.y);
+      const rails = new Set<number>(clearances.map((c) => baseRail + c));
+      for (const box of obstacles) {
+        if (box.maxY > minY && box.minY < maxY && box.maxX > baseRail) {
+          rails.add(box.maxX + 4);
+        }
+      }
+      rails.add(Math.max(baseRail, allMaxX));
+      for (const railX of rails) {
+        candidates.push(
+          simplifyOrthogonal([start, { x: railX, y: start.y }, { x: railX, y: end.y }, end]),
+        );
+      }
+    }
+  }
+
   if (startHoriz && endHoriz) {
     const midX = (s1.x + e1.x) / 2;
     const facing =
