@@ -65,6 +65,7 @@ interface DiagramCanvasProps {
   ) => void;
   onRenameLabel: (kind: 'node' | 'edge', id: string, label: string) => void;
   onPinNode: (nodeId: string, position: Point) => void;
+  onUnpinNode: (nodeId: string) => void;
   onResizeNode: (nodeId: string, size: Size) => void;
   onSetEdgeSide: (
     edgeId: string,
@@ -153,6 +154,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
   onCreateEdge,
   onRenameLabel,
   onPinNode,
+  onUnpinNode,
   onResizeNode,
   onSetEdgeSide,
   onUpdateEdgeWaypoints,
@@ -203,6 +205,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     screenY: number;
   } | null>(null);
   const [cursorWorld, setCursorWorld] = useState<Point | null>(null);
+  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [minimapDragging, setMinimapDragging] = useState(false);
 
   const rulerLeft = settings.showRulers ? RULER_LEFT : 0;
@@ -1749,6 +1752,10 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                   opacity={importance === 'secondary' ? 0.8 : undefined}
                   transform={`translate(${drawX}, ${drawY})`}
                   onPointerDown={(e) => handleNodePointerDown(e, pn)}
+                  onPointerEnter={() => setHoveredNodeId(pn.id)}
+                  onPointerLeave={() =>
+                    setHoveredNodeId((prev) => (prev === pn.id ? null : prev))
+                  }
                   onDoubleClick={(e) => {
                     e.stopPropagation();
                     setInlineEdit({
@@ -1825,8 +1832,14 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                   )}
 
                   {/* Interactive cardinal anchor dots: drag to draw a new edge! */}
-                  {(isSelected || isSnapNode) && (
-                    <g>
+                  {(isSelected || isSnapNode || hoveredNodeId === pn.id) && (
+                    <g
+                      opacity={
+                        !isSelected && !isSnapNode && hoveredNodeId === pn.id
+                          ? 0.65
+                          : 1
+                      }
+                    >
                       {(['north', 'east', 'south', 'west'] as PortSide[]).map(
                         (side) => {
                           const pt = cardinals[side];
@@ -1860,8 +1873,15 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                   {pn.pinned && (
                     <g
                       transform={`translate(${pn.width - 18}, -7)`}
-                      aria-label="Pinned node"
+                      aria-label="Pinned node — click to release to auto-layout"
+                      style={{ cursor: 'pointer' }}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onUnpinNode(pn.id);
+                      }}
                     >
+                      <title>Pinned — click to release to auto-layout (P)</title>
                       <circle
                         cx={9}
                         cy={9}

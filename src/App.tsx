@@ -588,6 +588,22 @@ export const App: React.FC = () => {
     [handleUpdateDocument],
   );
 
+  const handleUnpinNode = useCallback(
+    (nodeId: string) => {
+      handleUpdateDocument((prev) => ({
+        ...prev,
+        nodes: prev.nodes.map((n) => {
+          if (n.id !== nodeId || !n.pinned) return n;
+          const next = { ...n };
+          delete next.pinned;
+          delete next.position;
+          return next;
+        }),
+      }));
+    },
+    [handleUpdateDocument],
+  );
+
   const handleResizeNode = useCallback(
     (nodeId: string, size: Size) => {
       handleUpdateDocument((prev) => ({
@@ -1068,6 +1084,7 @@ export const App: React.FC = () => {
             onCreateEdge={handleCreateEdge}
             onRenameLabel={handleRenameLabel}
             onPinNode={handlePinNode}
+            onUnpinNode={handleUnpinNode}
             onResizeNode={handleResizeNode}
             onSetEdgeSide={handleSetEdgeSide}
             onUpdateEdgeWaypoints={handleUpdateEdgeWaypoints}
