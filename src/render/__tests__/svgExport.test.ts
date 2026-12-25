@@ -246,7 +246,11 @@ describe('buildStandaloneSvg semantic rendering', () => {
       const svg = buildStandaloneSvg(doc, layout, { renderStyle });
 
       expect(svg).toContain('<marker id="glyph-arrow"');
+      expect(svg).toContain('refX="10" refY="5"');
       expect(svg).toContain('<marker id="glyph-inhibit"');
+      expect(svg).toContain('viewBox="0 0 10 14" refX="6" refY="7"');
+      expect(svg).toContain('x1="3" y1="1.5" x2="3" y2="12.5"');
+      expect(svg).toContain('stroke-width="2.4" stroke-linecap="round"');
 
       const feedback = getGroupBlock(svg, 'data-edge-id', 'e-feedback');
       expect(feedback).toContain('data-role="feedback"');

@@ -420,11 +420,11 @@ export function buildStandaloneSvg(
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${vbW} ${vbH}" width="${vbW}" height="${vbH}">
   <title>${escapeXml(doc.title)}</title>
   <defs>
-    <marker id="glyph-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <marker id="glyph-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
       <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#64748b" />
     </marker>
-    <marker id="glyph-inhibit" viewBox="0 0 10 12" refX="5" refY="6" markerWidth="7" markerHeight="9" orient="auto-start-reverse">
-      <line x1="5" y1="1" x2="5" y2="11" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" />
+    <marker id="glyph-inhibit" viewBox="0 0 10 14" refX="6" refY="7" markerWidth="7" markerHeight="10" orient="auto-start-reverse">
+      <line x1="3" y1="1.5" x2="3" y2="12.5" stroke="#64748b" stroke-width="2.4" stroke-linecap="round" />
     </marker>
   </defs>
   <rect x="${minX}" y="${minY}" width="${vbW}" height="${vbH}" fill="#ffffff" />
