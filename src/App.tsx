@@ -3,8 +3,10 @@ import {
   AlertCircle,
   ArrowDownUp,
   ArrowLeftRight,
+  Bot,
   Check,
   CheckCircle2,
+  ChevronDown,
   Code2,
   Copy,
   Download,
@@ -17,6 +19,7 @@ import {
   Upload,
 } from 'lucide-react';
 import iconUrl from '../assets/icon.svg';
+import { AgentSetupModal } from './components/AgentSetupModal';
 import { DiagramCanvas } from './components/DiagramCanvas';
 import { InspectorPanel, type RightTab } from './components/InspectorPanel';
 import { LandingPage } from './components/LandingPage';
@@ -181,6 +184,10 @@ export const App: React.FC = () => {
   const [pendingDirection, setPendingDirection] =
     useState<LayoutDirection | null>(null);
   const [copyFeedback, setCopyFeedback] = useState<'svg' | 'png' | null>(null);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [agentSetupOpen, setAgentSetupOpen] = useState(false);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
+  const exportTriggerRef = useRef<HTMLButtonElement | null>(null);
   const copyTimerRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const layoutVersionRef = useRef(0);
@@ -194,6 +201,29 @@ export const App: React.FC = () => {
       }
     };
   }, []);
+
+  // Close the Export menu on outside click or Escape
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!exportMenuRef.current?.contains(e.target as Node)) {
+        setExportMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      // Don't also clear the canvas selection
+      e.stopPropagation();
+      setExportMenuOpen(false);
+      exportTriggerRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [exportMenuOpen]);
 
   // Keep viewMode synced with browser Back/Forward hash navigation
   useEffect(() => {
@@ -1164,53 +1194,111 @@ export const App: React.FC = () => {
             style={{ display: 'none' }}
             onChange={handleImportFile}
           />
+          <div
+            className="export-menu"
+            ref={exportMenuRef}
+            onBlur={(e) => {
+              // Tabbing out of the menu closes it
+              if (
+                e.relatedTarget &&
+                !e.currentTarget.contains(e.relatedTarget)
+              ) {
+                setExportMenuOpen(false);
+              }
+            }}
+          >
+            <button
+              ref={exportTriggerRef}
+              type="button"
+              className="top-btn"
+              onClick={() => setExportMenuOpen((o) => !o)}
+              aria-expanded={exportMenuOpen}
+              title="Export or import diagram"
+            >
+              <Download size={14} />
+              Export
+              <ChevronDown size={13} />
+            </button>
+            {exportMenuOpen && (
+              <div className="export-menu-popover">
+                <button
+                  type="button"
+                  className="export-menu-item"
+                  onClick={handleCopySvg}
+                  disabled={!layout}
+                >
+                  {copyFeedback === 'svg' ? (
+                    <Check size={14} />
+                  ) : (
+                    <Copy size={14} />
+                  )}
+                  <span aria-live="polite">
+                    {copyFeedback === 'svg' ? 'Copied!' : 'Copy SVG'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="export-menu-item"
+                  onClick={handleCopyPng}
+                  disabled={!layout}
+                >
+                  {copyFeedback === 'png' ? (
+                    <Check size={14} />
+                  ) : (
+                    <Image size={14} />
+                  )}
+                  <span aria-live="polite">
+                    {copyFeedback === 'png' ? 'Copied!' : 'Copy PNG (2×)'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="export-menu-item"
+                  onClick={() => {
+                    handleExportSvg();
+                    setExportMenuOpen(false);
+                  }}
+                  disabled={!layout}
+                >
+                  <FileImage size={14} />
+                  Download SVG
+                </button>
+                <button
+                  type="button"
+                  className="export-menu-item"
+                  onClick={() => {
+                    handleDownloadJson();
+                    setExportMenuOpen(false);
+                  }}
+                >
+                  <Download size={14} />
+                  Download JSON
+                </button>
+                <div className="export-menu-divider" role="separator" />
+                <button
+                  type="button"
+                  className="export-menu-item"
+                  onClick={() => {
+                    fileInputRef.current?.click();
+                    setExportMenuOpen(false);
+                  }}
+                >
+                  <Upload size={14} />
+                  Import JSON…
+                </button>
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             className="top-btn"
-            onClick={() => fileInputRef.current?.click()}
-            title="Import Glyph JSON"
+            onClick={() => setAgentSetupOpen(true)}
+            title="Connect AI agents via MCP"
+            aria-haspopup="dialog"
           >
-            <Upload size={14} />
-            Import
-          </button>
-          <button
-            type="button"
-            className="top-btn"
-            onClick={handleDownloadJson}
-            title="Download canonical JSON"
-          >
-            <Download size={14} />
-            JSON
-          </button>
-          <button
-            type="button"
-            className="top-btn"
-            onClick={handleCopySvg}
-            disabled={!layout}
-            title="Copy standalone SVG to clipboard"
-          >
-            {copyFeedback === 'svg' ? <Check size={14} /> : <Copy size={14} />}
-            {copyFeedback === 'svg' ? 'Copied SVG' : 'Copy SVG'}
-          </button>
-          <button
-            type="button"
-            className="top-btn"
-            onClick={handleCopyPng}
-            disabled={!layout}
-            title="Copy 2× PNG image to clipboard"
-          >
-            {copyFeedback === 'png' ? <Check size={14} /> : <Image size={14} />}
-            {copyFeedback === 'png' ? 'Copied PNG' : 'Copy PNG'}
-          </button>
-          <button
-            type="button"
-            className="top-btn is-primary"
-            onClick={handleExportSvg}
-            disabled={!layout}
-            title="Export standalone SVG"
-          >
-            <FileImage size={14} />
-            Export SVG
+            <Bot size={14} />
+            AI / MCP
           </button>
 
           <button
@@ -1311,6 +1399,10 @@ export const App: React.FC = () => {
           <div className="pane-collapsed" />
         )}
       </main>
+
+      {agentSetupOpen && (
+        <AgentSetupModal onClose={() => setAgentSetupOpen(false)} />
+      )}
 
       {pendingDirection && (
         <div
