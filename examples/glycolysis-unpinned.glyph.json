@@ -1,0 +1,135 @@
+{
+  "version": "0.1",
+  "id": "glycolysis-unpinned",
+  "title": "Glycolysis & Pyruvate Fate (Unpinned Auto-Layout)",
+  "type": "flowchart",
+  "layout": {
+    "algorithm": "layered",
+    "direction": "LR",
+    "nodeSpacing": 44,
+    "rankSpacing": 68,
+    "edgeRouting": "orthogonal"
+  },
+  "groups": [
+    {
+      "id": "cytosol",
+      "label": "Cytosol"
+    },
+    {
+      "id": "mitochondria",
+      "label": "Mitochondria"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "glucose",
+      "label": "Glucose",
+      "kind": "start",
+      "group": "cytosol"
+    },
+    {
+      "id": "hk",
+      "label": "Hexokinase (HK)",
+      "kind": "process",
+      "group": "cytosol"
+    },
+    {
+      "id": "g6p",
+      "label": "Glucose-6-P",
+      "kind": "io",
+      "group": "cytosol"
+    },
+    {
+      "id": "pfk1",
+      "label": "PFK-1 (Rate-Limiting)",
+      "kind": "process",
+      "group": "cytosol"
+    },
+    {
+      "id": "f16bp",
+      "label": "Fructose-1,6-BP",
+      "kind": "io",
+      "group": "cytosol"
+    },
+    {
+      "id": "gapdh",
+      "label": "GAPDH (NAD+ -> NADH)",
+      "kind": "process",
+      "group": "cytosol"
+    },
+    {
+      "id": "pk",
+      "label": "Pyruvate Kinase (PK)",
+      "kind": "process",
+      "group": "cytosol"
+    },
+    {
+      "id": "pyruvate",
+      "label": "Pyruvate",
+      "kind": "io",
+      "group": "cytosol"
+    },
+    {
+      "id": "ldh",
+      "label": "LDH",
+      "kind": "process",
+      "group": "cytosol"
+    },
+    {
+      "id": "lactate",
+      "label": "Lactate",
+      "kind": "end",
+      "group": "cytosol"
+    },
+    {
+      "id": "atp",
+      "label": "High ATP",
+      "kind": "io",
+      "group": "cytosol"
+    },
+    {
+      "id": "amp",
+      "label": "AMP / F2,6BP",
+      "kind": "io",
+      "group": "cytosol"
+    },
+    {
+      "id": "pdh",
+      "label": "PDH Complex",
+      "kind": "process",
+      "group": "mitochondria"
+    },
+    {
+      "id": "acetyl_coa",
+      "label": "Acetyl-CoA",
+      "kind": "io",
+      "group": "mitochondria"
+    },
+    {
+      "id": "citrate",
+      "label": "Citrate (TCA Entry)",
+      "kind": "end",
+      "group": "mitochondria"
+    }
+  ],
+  "edges": [
+    { "id": "e1", "source": "glucose", "target": "hk" },
+    { "id": "e2", "source": "hk", "target": "g6p", "label": "ATP -> ADP" },
+    { "id": "e3", "source": "g6p", "target": "pfk1" },
+    { "id": "e4", "source": "pfk1", "target": "f16bp", "label": "ATP -> ADP" },
+    { "id": "e5", "source": "f16bp", "target": "gapdh" },
+    { "id": "e6", "source": "gapdh", "target": "pk", "label": "NAD+ -> NADH" },
+    { "id": "e7", "source": "pk", "target": "pyruvate", "label": "ADP -> ATP" },
+    { "id": "e8", "source": "pyruvate", "target": "ldh", "label": "Anaerobic" },
+    { "id": "e9", "source": "ldh", "target": "lactate" },
+    { "id": "e10", "source": "lactate", "target": "gapdh", "label": "NAD+ regen" },
+    { "id": "e11", "source": "pyruvate", "target": "pdh", "label": "Aerobic" },
+    { "id": "e12", "source": "pdh", "target": "acetyl_coa", "label": "CO2, NADH" },
+    { "id": "e13", "source": "acetyl_coa", "target": "citrate", "label": "TCA entry" },
+    { "id": "e14", "source": "g6p", "target": "hk", "label": "inhibits" },
+    { "id": "e15", "source": "atp", "target": "pfk1", "label": "inhibits" },
+    { "id": "e16", "source": "atp", "target": "pk", "label": "inhibits" },
+    { "id": "e17", "source": "amp", "target": "pfk1", "label": "activates" },
+    { "id": "e18", "source": "citrate", "target": "pfk1", "label": "inhibits" }
+  ]
+}

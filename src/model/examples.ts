@@ -3,6 +3,8 @@ import agentWorkflow from '../../examples/agent-workflow.glyph.json';
 import tcpStateMachine from '../../examples/tcp-state-machine.glyph.json';
 import webArchitecture from '../../examples/web-architecture.glyph.json';
 import konigsbergBridges from '../../examples/konigsberg-bridges.glyph.json';
+import glycolysisPinned from '../../examples/glycolysis-pinned.glyph.json';
+import glycolysisUnpinned from '../../examples/glycolysis-unpinned.glyph.json';
 import type { GlyphDocument } from './types';
 
 export interface ExamplePreset {
@@ -42,6 +44,18 @@ export const EXAMPLE_PRESETS: ExamplePreset[] = [
     name: 'Seven Bridges of Königsberg',
     description: 'Euler’s 1736 graph theory puzzle with parallel edges & fanning',
     document: konigsbergBridges as GlyphDocument,
+  },
+  {
+    key: 'glycolysis-pinned',
+    name: 'Glycolysis (Semantic Pinned)',
+    description: 'PFK-1 pacemaker, allosteric feedback rails & Cytosol/Mitochondria boundary',
+    document: glycolysisPinned as GlyphDocument,
+  },
+  {
+    key: 'glycolysis-unpinned',
+    name: 'Glycolysis (Unpinned Baseline)',
+    description: 'Same metabolic graph under blind auto-layout (before semantic pinning)',
+    document: glycolysisUnpinned as GlyphDocument,
   },
 ];
 

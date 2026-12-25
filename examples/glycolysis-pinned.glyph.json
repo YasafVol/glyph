@@ -1,0 +1,155 @@
+{
+  "version": "0.1",
+  "id": "glycolysis-pinned",
+  "title": "Glycolysis & Pyruvate Fate (Semantic Pinned Layout)",
+  "type": "flowchart",
+  "layout": {
+    "algorithm": "layered",
+    "direction": "LR",
+    "nodeSpacing": 52,
+    "rankSpacing": 76,
+    "edgeRouting": "orthogonal"
+  },
+  "groups": [
+    {
+      "id": "cytosol",
+      "label": "Cytosol",
+      "kind": "boundary"
+    },
+    {
+      "id": "mitochondria",
+      "label": "Mitochondria",
+      "kind": "boundary"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "glucose",
+      "label": "Glucose",
+      "kind": "start",
+      "rank": "first",
+      "group": "cytosol"
+    },
+    {
+      "id": "hk",
+      "label": "Hexokinase (HK)",
+      "kind": "process",
+      "importance": "primary",
+      "group": "cytosol"
+    },
+    {
+      "id": "g6p",
+      "label": "Glucose-6-P",
+      "kind": "io",
+      "group": "cytosol"
+    },
+    {
+      "id": "pfk1",
+      "label": "PFK-1 (Rate-Limiting)",
+      "kind": "process",
+      "importance": "primary",
+      "group": "cytosol",
+      "pinned": true,
+      "position": { "x": 1018, "y": 220 }
+    },
+    {
+      "id": "f16bp",
+      "label": "Fructose-1,6-BP",
+      "kind": "io",
+      "group": "cytosol"
+    },
+    {
+      "id": "gapdh",
+      "label": "GAPDH (NAD+ -> NADH)",
+      "kind": "process",
+      "group": "cytosol"
+    },
+    {
+      "id": "pk",
+      "label": "Pyruvate Kinase (PK)",
+      "kind": "process",
+      "importance": "primary",
+      "group": "cytosol"
+    },
+    {
+      "id": "pyruvate",
+      "label": "Pyruvate",
+      "kind": "io",
+      "group": "cytosol",
+      "pinned": true,
+      "position": { "x": 2510, "y": 220 }
+    },
+    {
+      "id": "ldh",
+      "label": "LDH",
+      "kind": "process",
+      "group": "cytosol"
+    },
+    {
+      "id": "lactate",
+      "label": "Lactate",
+      "kind": "end",
+      "group": "cytosol",
+      "pinned": true,
+      "position": { "x": 2200, "y": 60 }
+    },
+    {
+      "id": "atp",
+      "label": "High ATP",
+      "kind": "io",
+      "importance": "secondary",
+      "group": "cytosol",
+      "pinned": true,
+      "position": { "x": 1650, "y": 380 }
+    },
+    {
+      "id": "amp",
+      "label": "AMP / F2,6BP",
+      "kind": "io",
+      "importance": "secondary",
+      "group": "cytosol",
+      "pinned": true,
+      "position": { "x": 1060, "y": 60 }
+    },
+    {
+      "id": "pdh",
+      "label": "PDH Complex",
+      "kind": "process",
+      "group": "mitochondria"
+    },
+    {
+      "id": "acetyl_coa",
+      "label": "Acetyl-CoA",
+      "kind": "io",
+      "group": "mitochondria"
+    },
+    {
+      "id": "citrate",
+      "label": "Citrate (TCA Entry)",
+      "kind": "end",
+      "group": "mitochondria",
+      "pinned": true,
+      "position": { "x": 4080, "y": 220 }
+    }
+  ],
+  "edges": [
+    { "id": "e1", "source": "glucose", "target": "hk", "sourceSide": "east", "targetSide": "west" },
+    { "id": "e2", "source": "hk", "target": "g6p", "label": "ATP -> ADP", "sourceSide": "east", "targetSide": "west" },
+    { "id": "e3", "source": "g6p", "target": "pfk1", "sourceSide": "east", "targetSide": "west" },
+    { "id": "e4", "source": "pfk1", "target": "f16bp", "label": "ATP -> ADP", "sourceSide": "east", "targetSide": "west" },
+    { "id": "e5", "source": "f16bp", "target": "gapdh", "sourceSide": "east", "targetSide": "west" },
+    { "id": "e6", "source": "gapdh", "target": "pk", "label": "NAD+ -> NADH", "sourceSide": "east", "targetSide": "west" },
+    { "id": "e7", "source": "pk", "target": "pyruvate", "label": "ADP -> ATP", "sourceSide": "east", "targetSide": "west" },
+    { "id": "e8", "source": "pyruvate", "target": "ldh", "label": "Anaerobic", "sourceSide": "south", "targetSide": "east" },
+    { "id": "e9", "source": "ldh", "target": "lactate", "sourceSide": "west", "targetSide": "east" },
+    { "id": "e10", "source": "lactate", "target": "gapdh", "label": "NAD+ regen", "kind": "dashed", "role": "feedback", "sourceSide": "west", "targetSide": "south" },
+    { "id": "e11", "source": "pyruvate", "target": "pdh", "label": "Aerobic", "sourceSide": "east", "targetSide": "west" },
+    { "id": "e12", "source": "pdh", "target": "acetyl_coa", "label": "CO2, NADH", "sourceSide": "east", "targetSide": "west" },
+    { "id": "e13", "source": "acetyl_coa", "target": "citrate", "label": "TCA entry", "sourceSide": "east", "targetSide": "west" },
+    { "id": "e14", "source": "g6p", "target": "hk", "label": "inhibits", "kind": "dashed", "role": "feedback", "marker": "inhibit", "sourceSide": "north", "targetSide": "north" },
+    { "id": "e15", "source": "atp", "target": "pfk1", "label": "inhibits", "kind": "dashed", "role": "feedback", "marker": "inhibit", "sourceSide": "west", "targetSide": "north" },
+    { "id": "e16", "source": "atp", "target": "pk", "label": "inhibits", "kind": "dashed", "role": "feedback", "marker": "inhibit", "sourceSide": "east", "targetSide": "north" },
+    { "id": "e17", "source": "amp", "target": "pfk1", "label": "activates", "kind": "dashed", "role": "feedback", "sourceSide": "north", "targetSide": "south" },
+    { "id": "e18", "source": "citrate", "target": "pfk1", "label": "inhibits", "kind": "dashed", "role": "feedback", "marker": "inhibit", "sourceSide": "north", "targetSide": "north", "waypoints": [{ "x": 4174, "y": 460 }, { "x": 1070, "y": 460 }] }
+  ]
+}
