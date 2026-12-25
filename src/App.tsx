@@ -3,9 +3,12 @@ import {
   AlertCircle,
   ArrowDownUp,
   ArrowLeftRight,
+  Check,
   CheckCircle2,
+  Copy,
   Download,
   FileImage,
+  Image,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
@@ -79,8 +82,9 @@ function loadInitialDocument(): GlyphDocument {
   return EXAMPLE_PRESETS[0].document;
 }
 
-function downloadBlob(content: string, filename: string, mimeType: string) {
-  const blob = new Blob([content], { type: mimeType });
+function downloadBlob(content: string | Blob, filename: string, mimeType: string) {
+  const blob =
+    content instanceof Blob ? content : new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -89,6 +93,49 @@ function downloadBlob(content: string, filename: string, mimeType: string) {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+}
+
+function renderSvgToPngBlob(svg: string, scale = 2): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const svgBlob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+    const img = new window.Image();
+
+    img.onload = () => {
+      try {
+        const wMatch = svg.match(/\bwidth="(\d+(?:\.\d+)?)"/);
+        const hMatch = svg.match(/\bheight="(\d+(?:\.\d+)?)"/);
+        const width = img.naturalWidth || (wMatch ? Number(wMatch[1]) : 800);
+        const height = img.naturalHeight || (hMatch ? Number(hMatch[1]) : 600);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(width * scale));
+        canvas.height = Math.max(1, Math.round(height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Could not acquire 2D canvas context.'));
+          return;
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.scale(scale, scale);
+        ctx.drawImage(img, 0, 0, width, height);
+        canvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error('Failed to encode PNG blob.'));
+        }, 'image/png');
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Failed to load SVG into image for PNG export.'));
+    };
+
+    img.src = url;
+  });
 }
 
 function slugify(title: string): string {
@@ -122,8 +169,18 @@ export const App: React.FC = () => {
   const [redoStack, setRedoStack] = useState<GlyphDocument[]>([]);
   const [pendingDirection, setPendingDirection] =
     useState<LayoutDirection | null>(null);
+  const [copyFeedback, setCopyFeedback] = useState<'svg' | 'png' | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const layoutVersionRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   // Keep viewMode synced with browser Back/Forward hash navigation
   useEffect(() => {
@@ -842,6 +899,17 @@ export const App: React.FC = () => {
     );
   };
 
+  const showCopyFeedback = (kind: 'svg' | 'png') => {
+    setCopyFeedback(kind);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopyFeedback(null);
+      copyTimerRef.current = null;
+    }, 1500);
+  };
+
   const handleExportSvg = () => {
     if (!layout) return;
     const svg = buildStandaloneSvg(doc, layout, {
@@ -849,6 +917,45 @@ export const App: React.FC = () => {
       edgeRouting: settings.edgeRouting,
     });
     downloadBlob(svg, `${slugify(doc.title)}.svg`, 'image/svg+xml');
+  };
+
+  const handleCopySvg = async () => {
+    if (!layout) return;
+    const svg = buildStandaloneSvg(doc, layout, {
+      renderStyle: settings.renderStyle,
+      edgeRouting: settings.edgeRouting,
+    });
+    try {
+      await navigator.clipboard.writeText(svg);
+      showCopyFeedback('svg');
+    } catch {
+      downloadBlob(svg, `${slugify(doc.title)}.svg`, 'image/svg+xml');
+    }
+  };
+
+  const handleCopyPng = async () => {
+    if (!layout) return;
+    const svg = buildStandaloneSvg(doc, layout, {
+      renderStyle: settings.renderStyle,
+      edgeRouting: settings.edgeRouting,
+    });
+    const pngBlob = await renderSvgToPngBlob(svg, 2);
+    if (
+      typeof ClipboardItem !== 'undefined' &&
+      navigator.clipboard &&
+      typeof navigator.clipboard.write === 'function'
+    ) {
+      try {
+        await navigator.clipboard.write([
+          new ClipboardItem({ 'image/png': pngBlob }),
+        ]);
+        showCopyFeedback('png');
+        return;
+      } catch {
+        // Fallback to download when clipboard write fails or is denied
+      }
+    }
+    downloadBlob(pngBlob, `${slugify(doc.title)}.png`, 'image/png');
   };
 
   const errorCount = diagnostics.filter((d) => d.severity === 'error').length;
@@ -1002,6 +1109,26 @@ export const App: React.FC = () => {
           >
             <Download size={14} />
             JSON
+          </button>
+          <button
+            type="button"
+            className="top-btn"
+            onClick={handleCopySvg}
+            disabled={!layout}
+            title="Copy standalone SVG to clipboard"
+          >
+            {copyFeedback === 'svg' ? <Check size={14} /> : <Copy size={14} />}
+            {copyFeedback === 'svg' ? 'Copied SVG' : 'Copy SVG'}
+          </button>
+          <button
+            type="button"
+            className="top-btn"
+            onClick={handleCopyPng}
+            disabled={!layout}
+            title="Copy 2× PNG image to clipboard"
+          >
+            {copyFeedback === 'png' ? <Check size={14} /> : <Image size={14} />}
+            {copyFeedback === 'png' ? 'Copied PNG' : 'Copy PNG'}
           </button>
           <button
             type="button"
