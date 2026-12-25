@@ -276,6 +276,19 @@ export function buildStandaloneSvg(
     allX.push(g.x, g.x + g.width);
     allY.push(g.y, g.y + g.height);
   }
+  for (const e of layout.edges) {
+    for (const p of e.points) {
+      allX.push(p.x);
+      allY.push(p.y);
+    }
+    if (e.labelPosition) {
+      const halfW = e.edge.label
+        ? Math.max(40, e.edge.label.length * 3.8 + 8)
+        : 40;
+      allX.push(e.labelPosition.x - halfW, e.labelPosition.x + halfW);
+      allY.push(e.labelPosition.y - 12, e.labelPosition.y + 12);
+    }
+  }
   if (allX.length > 0 && allY.length > 0) {
     minX = Math.floor(Math.min(...allX) - 32);
     minY = Math.floor(Math.min(...allY) - 32);

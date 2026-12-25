@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import glycolysisPinned from '../../../examples/glycolysis-pinned.glyph.json';
+import { layoutDocument } from '../../layout/elkLayout';
 import type { GlyphDocument, LayoutResult } from '../../model/types';
 import { buildStandaloneSvg } from '../svgExport';
 
@@ -295,5 +297,93 @@ describe('buildStandaloneSvg semantic rendering', () => {
       expect(implicit).not.toContain('data-group-kind=');
       expect(implicit).toContain('stroke-width="1.4"');
     });
+  });
+});
+
+function parseViewBox(svg: string): { x: number; y: number; width: number; height: number } {
+  const match = svg.match(/viewBox="([^"]+)"/);
+  expect(match, 'expected SVG to have a viewBox attribute').not.toBeNull();
+  const [x, y, width, height] = match![1].split(/\s+/).map(Number);
+  return { x, y, width, height };
+}
+
+describe('buildStandaloneSvg viewBox bounds', () => {
+  it('encloses out-of-bounds edge waypoints and edge labels with padding', () => {
+    const doc: GlyphDocument = {
+      version: '0.1',
+      title: 'Out-of-bounds Edge Test',
+      nodes: [
+        { id: 'a', label: 'A' },
+        { id: 'b', label: 'B' },
+      ],
+      edges: [
+        {
+          id: 'e-detour',
+          source: 'a',
+          target: 'b',
+          label: 'High feedback arc',
+        },
+      ],
+    };
+
+    const layout: LayoutResult = {
+      width: 400,
+      height: 300,
+      groups: [],
+      nodes: [
+        { id: 'a', node: doc.nodes[0], x: 50, y: 100, width: 100, height: 50, pinned: false },
+        { id: 'b', node: doc.nodes[1], x: 250, y: 100, width: 100, height: 50, pinned: false },
+      ],
+      edges: [
+        {
+          id: 'e-detour',
+          edge: doc.edges[0],
+          points: [
+            { x: 100, y: 100 },
+            { x: -120, y: -200 },
+            { x: 600, y: 450 },
+            { x: 300, y: 100 },
+          ],
+          labelPosition: { x: 200, y: -210 },
+          sourceSide: 'north',
+          targetSide: 'north',
+        },
+      ],
+    };
+
+    const svg = buildStandaloneSvg(doc, layout);
+    const vb = parseViewBox(svg);
+    const vbMaxX = vb.x + vb.width;
+    const vbMaxY = vb.y + vb.height;
+
+    expect(vb.x).toBeLessThanOrEqual(-120 - 32);
+    expect(vbMaxX).toBeGreaterThanOrEqual(600 + 32);
+    expect(vbMaxY).toBeGreaterThanOrEqual(450 + 32);
+    // Label center is y=-210, half-height 12 => top -222, plus 32px padding => -254
+    expect(vb.y).toBeLessThanOrEqual(-210 - 12 - 32);
+  });
+
+  it('encloses all edge waypoints and label positions for glycolysis-pinned', async () => {
+    const doc = glycolysisPinned as GlyphDocument;
+    const layout = await layoutDocument(doc);
+    const svg = buildStandaloneSvg(doc, layout);
+    const vb = parseViewBox(svg);
+    const vbMaxX = vb.x + vb.width;
+    const vbMaxY = vb.y + vb.height;
+
+    for (const edge of layout.edges) {
+      for (const p of edge.points) {
+        expect(vb.x).toBeLessThanOrEqual(p.x - 32);
+        expect(vb.y).toBeLessThanOrEqual(p.y - 32);
+        expect(vbMaxX).toBeGreaterThanOrEqual(p.x + 32);
+        expect(vbMaxY).toBeGreaterThanOrEqual(p.y + 32);
+      }
+      if (edge.labelPosition) {
+        expect(vb.x).toBeLessThanOrEqual(edge.labelPosition.x - 40 - 32);
+        expect(vbMaxX).toBeGreaterThanOrEqual(edge.labelPosition.x + 40 + 32);
+        expect(vb.y).toBeLessThanOrEqual(edge.labelPosition.y - 12 - 32);
+        expect(vbMaxY).toBeGreaterThanOrEqual(edge.labelPosition.y + 12 + 32);
+      }
+    }
   });
 });
