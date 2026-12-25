@@ -47,6 +47,7 @@ interface DiagramCanvasProps {
   layout: LayoutResult | null;
   selection: Selection;
   settings: EditorSettings;
+  accent?: string;
   hasValidationErrors: boolean;
   fitSignal: number;
   canUndo: boolean;
@@ -139,6 +140,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
   layout,
   selection,
   settings,
+  accent,
   hasValidationErrors,
   fitSignal,
   canUndo,
@@ -742,20 +744,97 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     }));
   };
 
+  const renderNodeHalo = (pn: PositionedNode, stroke: string) => {
+    const kind = pn.node.kind ?? 'process';
+    const { width, height } = pn;
+    const pad = 4;
+    if (kind === 'decision') {
+      const cx = width / 2;
+      const cy = height / 2;
+      return (
+        <polygon
+          points={`${cx},${-pad} ${width + pad},${cy} ${cx},${height + pad} ${-pad},${cy}`}
+          fill="none"
+          stroke={stroke}
+          strokeWidth={1.5}
+          strokeOpacity={0.3}
+        />
+      );
+    }
+    if (kind === 'io') {
+      const skew = 14;
+      return (
+        <polygon
+          points={`${skew - pad},${-pad} ${width + pad},${-pad} ${width - skew + pad},${height + pad} ${-pad},${height + pad}`}
+          fill="none"
+          stroke={stroke}
+          strokeWidth={1.5}
+          strokeOpacity={0.3}
+        />
+      );
+    }
+    if (kind === 'start' || kind === 'end') {
+      const r = (height + pad * 2) / 2;
+      return (
+        <rect
+          x={-pad}
+          y={-pad}
+          width={width + pad * 2}
+          height={height + pad * 2}
+          rx={r}
+          ry={r}
+          fill="none"
+          stroke={stroke}
+          strokeWidth={1.5}
+          strokeOpacity={0.3}
+        />
+      );
+    }
+    const rx = kind === 'note' ? 9 : 11;
+    return (
+      <rect
+        x={-pad}
+        y={-pad}
+        width={width + pad * 2}
+        height={height + pad * 2}
+        rx={rx}
+        fill="none"
+        stroke={stroke}
+        strokeWidth={1.5}
+        strokeOpacity={0.3}
+      />
+    );
+  };
+
   const renderNodeShape = (pn: PositionedNode, isSelected: boolean) => {
     const kind = pn.node.kind ?? 'process';
+    const importance = pn.node.importance ?? 'normal';
     const palette = getNodePalette(kind);
     const fill = pn.node.style?.fill ?? palette.fill;
-    const stroke = isSelected
-      ? '#2563eb'
-      : (pn.node.style?.stroke ?? palette.stroke);
-    const strokeWidth = isSelected ? 2.4 : 1.6;
+    const baseStroke =
+      pn.node.style?.stroke ??
+      (importance === 'primary' && accent ? accent : palette.stroke);
+    const stroke = isSelected ? '#2563eb' : baseStroke;
+    const baseStrokeWidth =
+      kind === 'start' || kind === 'end' ? 1.8 : kind === 'note' ? 1.5 : 1.6;
+    const strokeWidth = isSelected
+      ? 2.4
+      : importance === 'primary'
+        ? 2.6
+        : importance === 'secondary'
+          ? 1.1
+          : baseStrokeWidth;
     const { width, height } = pn;
+    const halo =
+      !isSelected && importance === 'primary'
+        ? renderNodeHalo(pn, stroke)
+        : null;
 
     if (isSketch) {
       const specs = buildRoughNodePaths(pn, fill, stroke, strokeWidth, true);
       return (
         <g>
+          {halo}
           {specs.map((s, idx) => (
             <path
               key={idx}
@@ -774,66 +853,81 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
       const cx = width / 2;
       const cy = height / 2;
       return (
-        <polygon
-          points={`${cx},0 ${width},${cy} ${cx},${height} 0,${cy}`}
-          fill={fill}
-          stroke={stroke}
-          strokeWidth={strokeWidth}
-        />
+        <>
+          {halo}
+          <polygon
+            points={`${cx},0 ${width},${cy} ${cx},${height} 0,${cy}`}
+            fill={fill}
+            stroke={stroke}
+            strokeWidth={strokeWidth}
+          />
+        </>
       );
     }
     if (kind === 'io') {
       const skew = 14;
       return (
-        <polygon
-          points={`${skew},0 ${width},0 ${width - skew},${height} 0,${height}`}
-          fill={fill}
-          stroke={stroke}
-          strokeWidth={strokeWidth}
-        />
+        <>
+          {halo}
+          <polygon
+            points={`${skew},0 ${width},0 ${width - skew},${height} 0,${height}`}
+            fill={fill}
+            stroke={stroke}
+            strokeWidth={strokeWidth}
+          />
+        </>
       );
     }
     if (kind === 'start' || kind === 'end') {
       return (
-        <rect
-          x={0}
-          y={0}
-          width={width}
-          height={height}
-          rx={height / 2}
-          ry={height / 2}
-          fill={fill}
-          stroke={stroke}
-          strokeWidth={strokeWidth}
-        />
+        <>
+          {halo}
+          <rect
+            x={0}
+            y={0}
+            width={width}
+            height={height}
+            rx={height / 2}
+            ry={height / 2}
+            fill={fill}
+            stroke={stroke}
+            strokeWidth={strokeWidth}
+          />
+        </>
       );
     }
     if (kind === 'note') {
       return (
+        <>
+          {halo}
+          <rect
+            x={0}
+            y={0}
+            width={width}
+            height={height}
+            rx={6}
+            fill={fill}
+            stroke={stroke}
+            strokeWidth={strokeWidth}
+            strokeDasharray="5 3"
+          />
+        </>
+      );
+    }
+    return (
+      <>
+        {halo}
         <rect
           x={0}
           y={0}
           width={width}
           height={height}
-          rx={6}
+          rx={8}
           fill={fill}
           stroke={stroke}
           strokeWidth={strokeWidth}
-          strokeDasharray="5 3"
         />
-      );
-    }
-    return (
-      <rect
-        x={0}
-        y={0}
-        width={width}
-        height={height}
-        rx={8}
-        fill={fill}
-        stroke={stroke}
-        strokeWidth={strokeWidth}
-      />
+      </>
     );
   };
 
@@ -1198,6 +1292,44 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
           >
             <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#2563eb" />
           </marker>
+          <marker
+            id="glyph-canvas-inhibit"
+            viewBox="0 0 10 12"
+            refX="5"
+            refY="6"
+            markerWidth="7"
+            markerHeight="9"
+            orient="auto-start-reverse"
+          >
+            <line
+              x1="5"
+              y1="1"
+              x2="5"
+              y2="11"
+              stroke="#64748b"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+            />
+          </marker>
+          <marker
+            id="glyph-canvas-inhibit-selected"
+            viewBox="0 0 10 12"
+            refX="5"
+            refY="6"
+            markerWidth="7"
+            markerHeight="9"
+            orient="auto-start-reverse"
+          >
+            <line
+              x1="5"
+              y1="1"
+              x2="5"
+              y2="11"
+              stroke="#2563eb"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+            />
+          </marker>
         </defs>
 
         <rect width="100%" height="100%" fill="url(#glyph-grid)" />
@@ -1266,11 +1398,28 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
             {layout.groups.map((pg) => {
               const isSelected =
                 selection.kind === 'group' && selection.id === pg.id;
-              const stroke = isSelected ? '#2563eb' : '#94a3b8';
-              const strokeWidth = isSelected ? 2 : 1.4;
+              const groupKind = pg.group.kind ?? 'cluster';
+              const isBoundary = groupKind === 'boundary';
+              const isZone = groupKind === 'zone';
+              const fill = isZone ? 'rgba(226, 232, 240, 0.35)' : '#f8fafc';
+              const baseStroke = isBoundary
+                ? '#64748b'
+                : isZone
+                  ? '#cbd5e1'
+                  : '#94a3b8';
+              const stroke = isSelected ? '#2563eb' : baseStroke;
+              const baseStrokeWidth = isBoundary ? 1.8 : isZone ? 1.1 : 1.4;
+              const strokeWidth = isSelected ? 2 : baseStrokeWidth;
+              const strokeDasharray = isBoundary
+                ? '8 4'
+                : isZone
+                  ? '2 3'
+                  : '5 4';
+              const labelWeight = isBoundary ? 700 : 600;
               return (
                 <g
                   key={pg.id}
+                  data-group-kind={pg.group.kind}
                   onPointerDown={(e) => {
                     e.stopPropagation();
                     onSelect({ kind: 'group', id: pg.id });
@@ -1286,12 +1435,14 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                       pg.height,
                       stroke,
                       strokeWidth,
+                      fill,
+                      strokeDasharray,
                     ).map((s, idx) => (
                       <path
                         key={idx}
                         d={s.d}
                         fill={s.fill}
-                        fillOpacity={0.7}
+                        fillOpacity={isZone ? 1 : 0.7}
                         stroke={s.stroke}
                         strokeWidth={s.strokeWidth}
                         strokeDasharray={s.strokeDasharray}
@@ -1304,18 +1455,18 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                       width={pg.width}
                       height={pg.height}
                       rx={10}
-                      fill="#f8fafc"
-                      fillOpacity={0.75}
+                      fill={fill}
+                      fillOpacity={isZone ? 1 : 0.75}
                       stroke={stroke}
                       strokeWidth={strokeWidth}
-                      strokeDasharray="5 4"
+                      strokeDasharray={strokeDasharray}
                     />
                   )}
                   <text
                     x={pg.x + 12}
                     y={pg.y + 21}
                     fontSize={11.5}
-                    fontWeight={600}
+                    fontWeight={labelWeight}
                     fontFamily={canvasFont}
                     fill="#475569"
                   >
@@ -1348,17 +1499,29 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                     }
                   : re;
               const d = buildEdgePath(effectiveRe, settings.edgeRouting);
+              const effectiveKind =
+                re.edge.kind ??
+                (re.edge.role === 'feedback'
+                  ? 'dashed'
+                  : re.edge.role === 'async'
+                    ? 'dotted'
+                    : undefined);
               const dash =
-                re.edge.kind === 'dashed'
+                effectiveKind === 'dashed'
                   ? '6 4'
-                  : re.edge.kind === 'dotted'
+                  : effectiveKind === 'dotted'
                     ? '2 4'
                     : undefined;
               const stroke = isSelected ? '#2563eb' : '#64748b';
               const strokeWidth = isSelected ? 2.4 : 1.6;
-              const marker = isSelected
-                ? 'url(#canvas-arrow-selected)'
-                : 'url(#canvas-arrow)';
+              const marker =
+                re.edge.marker === 'inhibit'
+                  ? isSelected
+                    ? 'url(#glyph-canvas-inhibit-selected)'
+                    : 'url(#glyph-canvas-inhibit)'
+                  : isSelected
+                    ? 'url(#canvas-arrow-selected)'
+                    : 'url(#canvas-arrow)';
 
               return (
                 <g
@@ -1463,7 +1626,11 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                   ? { ...pn, width: drawW, height: drawH }
                   : pn;
               const palette = getNodePalette(pn.node.kind);
-              const textColor = pn.node.style?.textColor ?? palette.text;
+              const importance = pn.node.importance;
+              const textColor =
+                pn.node.style?.textColor ??
+                (importance === 'secondary' ? '#64748b' : palette.text);
+              const fontWeight = importance === 'primary' ? 700 : 600;
               const cardinals = getCardinalPoints({
                 ...effectivePn,
                 x: 0,
@@ -1473,6 +1640,8 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
               return (
                 <g
                   key={pn.id}
+                  data-importance={importance}
+                  opacity={importance === 'secondary' ? 0.8 : undefined}
                   transform={`translate(${drawX}, ${drawY})`}
                   onPointerDown={(e) => handleNodePointerDown(e, pn)}
                   onDoubleClick={(e) => {
@@ -1514,7 +1683,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                         y={startY}
                         textAnchor="middle"
                         fontSize={12.5}
-                        fontWeight={600}
+                        fontWeight={fontWeight}
                         fontFamily={canvasFont}
                         fill={textColor}
                         style={{ userSelect: 'none', pointerEvents: 'none' }}
