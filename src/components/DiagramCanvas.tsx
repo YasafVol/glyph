@@ -279,6 +279,105 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     fitToView();
   }, [fitSignal, fitToView]);
 
+  // Canvas keyboard shortcuts: tool switching, Escape, Enter to edit, zoom-to-fit
+  useEffect(() => {
+    const isEditable = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+      return target.isContentEditable;
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isEditable(e.target)) return;
+
+      const mod = e.metaKey || e.ctrlKey;
+      const lower = e.key.toLowerCase();
+
+      // Zoom to fit: Shift+1 or Cmd/Ctrl+0
+      if (
+        (e.shiftKey && !mod && !e.altKey && (e.key === '!' || e.code === 'Digit1')) ||
+        (mod && !e.altKey && !e.shiftKey && (e.key === '0' || e.code === 'Digit0'))
+      ) {
+        e.preventDefault();
+        fitToView();
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        if (inlineEdit) {
+          e.preventDefault();
+          setInlineEdit(null);
+        } else if (tool !== 'select') {
+          e.preventDefault();
+          setTool('select');
+        } else if (selection.kind !== 'document') {
+          e.preventDefault();
+          onSelect({ kind: 'document' });
+        }
+        return;
+      }
+
+      if (e.key === 'Enter' && !mod && !e.altKey && !inlineEdit && layout) {
+        if (selection.kind === 'node') {
+          const pn = layout.nodes.find((n) => n.id === selection.id);
+          if (pn) {
+            e.preventDefault();
+            setInlineEdit({
+              kind: 'node',
+              id: pn.id,
+              value: pn.node.label,
+              screenX: (pn.x + pn.width / 2) * view.scale + view.x,
+              screenY: (pn.y + pn.height / 2) * view.scale + view.y,
+            });
+          }
+        } else if (selection.kind === 'edge') {
+          const re = layout.edges.find((ed) => ed.id === selection.id);
+          const mid =
+            re?.labelPosition ??
+            re?.points[Math.floor((re?.points.length ?? 0) / 2)];
+          if (re && mid) {
+            e.preventDefault();
+            setInlineEdit({
+              kind: 'edge',
+              id: re.id,
+              value: re.edge.label ?? '',
+              screenX: mid.x * view.scale + view.x,
+              screenY: mid.y * view.scale + view.y,
+            });
+          }
+        }
+        return;
+      }
+
+      // Single-key tool shortcuts (no modifiers)
+      if (!mod && !e.altKey && !e.shiftKey) {
+        if (lower === 'v' || e.key === '1') {
+          e.preventDefault();
+          setTool('select');
+        } else if (lower === 'r' || e.key === '2') {
+          e.preventDefault();
+          setTool('process');
+        } else if (lower === 'd' || e.key === '3') {
+          e.preventDefault();
+          setTool('decision');
+        } else if (lower === 'o' || e.key === '4') {
+          e.preventDefault();
+          setTool('start');
+        } else if (lower === 'i' || e.key === '5') {
+          e.preventDefault();
+          setTool('io');
+        } else if (lower === 'n' || e.key === '6') {
+          e.preventDefault();
+          setTool('note');
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [fitToView, inlineEdit, layout, onSelect, selection, tool, view.scale, view.x, view.y]);
+
   const handleWheel = (e: React.WheelEvent<SVGSVGElement>) => {
     e.preventDefault();
     if (!containerRef.current) return;
@@ -959,7 +1058,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
           type="button"
           className={`tool-btn ${tool === 'select' ? 'is-active' : ''}`}
           onClick={() => setTool('select')}
-          title="Select & Pan"
+          title="Select / Pan (V)"
         >
           <MousePointer2 size={14} />
         </button>
@@ -967,7 +1066,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
           type="button"
           className={`tool-btn ${tool === 'process' ? 'is-active' : ''}`}
           onClick={() => setTool('process')}
-          title="Place Process node"
+          title="Process (R)"
         >
           <Square size={14} />
         </button>
@@ -975,7 +1074,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
           type="button"
           className={`tool-btn ${tool === 'decision' ? 'is-active' : ''}`}
           onClick={() => setTool('decision')}
-          title="Place Decision diamond"
+          title="Decision (D)"
         >
           <Diamond size={14} />
         </button>
@@ -983,7 +1082,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
           type="button"
           className={`tool-btn ${tool === 'start' ? 'is-active' : ''}`}
           onClick={() => setTool('start')}
-          title="Place Start / End pill"
+          title="Start / End (O)"
         >
           <Circle size={14} />
         </button>
@@ -991,7 +1090,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
           type="button"
           className={`tool-btn ${tool === 'io' ? 'is-active' : ''}`}
           onClick={() => setTool('io')}
-          title="Place Input / Output parallelogram"
+          title="I/O (I)"
           aria-label="Place Input / Output parallelogram"
         >
           <svg
@@ -1012,7 +1111,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
           type="button"
           className={`tool-btn ${tool === 'note' ? 'is-active' : ''}`}
           onClick={() => setTool('note')}
-          title="Place Note"
+          title="Note (N)"
         >
           <StickyNote size={14} />
         </button>
@@ -1100,9 +1199,15 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
+              e.preventDefault();
+              e.stopPropagation();
+              e.nativeEvent.stopPropagation();
               onRenameLabel(inlineEdit.kind, inlineEdit.id, inlineEdit.value);
               setInlineEdit(null);
             } else if (e.key === 'Escape') {
+              e.preventDefault();
+              e.stopPropagation();
+              e.nativeEvent.stopPropagation();
               setInlineEdit(null);
             }
           }}
@@ -1213,7 +1318,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
         <button
           type="button"
           className="icon-btn"
-          title="Fit to view"
+          title="Fit to view (Shift+1)"
           onClick={fitToView}
         >
           <Maximize2 size={14} />

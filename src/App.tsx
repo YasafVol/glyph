@@ -288,21 +288,140 @@ export const App: React.FC = () => {
     }
   }, [handleUpdateDocument, selection]);
 
-  // Global keyboard shortcuts: Undo, Redo, Delete
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  const handleTogglePinNode = useCallback(
+    (nodeId: string) => {
+      const pn = layout?.nodes.find((n) => n.id === nodeId);
+      handleUpdateDocument((prev) => ({
+        ...prev,
+        nodes: prev.nodes.map((n) => {
+          if (n.id !== nodeId) return n;
+          if (n.pinned) {
+            const next = { ...n };
+            delete next.pinned;
+            delete next.position;
+            return next;
+          }
+          if (!pn) return n;
+          return {
+            ...n,
+            pinned: true,
+            position: {
+              x: Math.round(pn.x),
+              y: pn.y === 0 ? 0 : Math.round(-pn.y),
+            },
+          };
+        }),
+      }));
+    },
+    [handleUpdateDocument, layout],
+  );
 
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+  const handleNudgeNode = useCallback(
+    (nodeId: string, dx: number, dy: number) => {
+      const pn = layout?.nodes.find((n) => n.id === nodeId);
+      handleUpdateDocument((prev) => ({
+        ...prev,
+        nodes: prev.nodes.map((n) => {
+          if (n.id !== nodeId) return n;
+          const baseX = n.pinned && n.position ? n.position.x : (pn?.x ?? 0);
+          const baseY =
+            n.pinned && n.position
+              ? n.position.y
+              : pn
+                ? pn.y === 0
+                  ? 0
+                  : -pn.y
+                : 0;
+          return {
+            ...n,
+            pinned: true,
+            position: {
+              x: Math.round(baseX + dx),
+              y: Math.round(baseY + dy),
+            },
+          };
+        }),
+      }));
+    },
+    [handleUpdateDocument, layout],
+  );
+
+  const handleDuplicateNode = useCallback(
+    (nodeId: string) => {
+      const orig = doc.nodes.find((n) => n.id === nodeId);
+      if (!orig) return;
+      const pn = layout?.nodes.find((n) => n.id === nodeId);
+      const id = makeUniqueId(
+        orig.id,
+        doc.nodes.map((n) => n.id),
+      );
+      const baseX =
+        orig.pinned && orig.position ? orig.position.x : (pn?.x ?? 0);
+      const baseY =
+        orig.pinned && orig.position
+          ? orig.position.y
+          : pn
+            ? pn.y === 0
+              ? 0
+              : -pn.y
+            : 0;
+      handleUpdateDocument((prev) => ({
+        ...prev,
+        nodes: [
+          ...prev.nodes,
+          {
+            ...orig,
+            id,
+            pinned: true,
+            position: {
+              x: Math.round(baseX + 28),
+              y: Math.round(baseY - 28),
+            },
+          },
+        ],
+      }));
+      setSelection({ kind: 'node', id });
+    },
+    [doc.nodes, handleUpdateDocument, layout],
+  );
+
+  // Global keyboard shortcuts: Undo, Redo, Delete, Duplicate, Pin, Nudge
+  useEffect(() => {
+    if (viewMode !== 'editor') return;
+    const isEditable = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+      return target.isContentEditable;
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isEditable(e.target)) {
+        if (e.key === 'Escape') {
+          (e.target as HTMLElement).blur();
+        }
+        return;
+      }
+
+      const mod = e.metaKey || e.ctrlKey;
+      const lower = e.key.toLowerCase();
+
+      if (mod && lower === 'z') {
         e.preventDefault();
         if (e.shiftKey) handleRedo();
         else handleUndo();
         return;
       }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
+      if (mod && lower === 'y') {
         e.preventDefault();
         handleRedo();
+        return;
+      }
+      if (mod && lower === 'd' && !e.shiftKey && !e.altKey) {
+        if (selection.kind === 'node') {
+          e.preventDefault();
+          handleDuplicateNode(selection.id);
+        }
         return;
       }
       if (e.key === 'Delete' || e.key === 'Backspace') {
@@ -314,11 +433,42 @@ export const App: React.FC = () => {
           e.preventDefault();
           handleDeleteSelection();
         }
+        return;
+      }
+      if (!mod && !e.altKey && lower === 'p' && selection.kind === 'node') {
+        e.preventDefault();
+        handleTogglePinNode(selection.id);
+        return;
+      }
+      if (!mod && !e.altKey && selection.kind === 'node') {
+        const step = e.shiftKey ? 10 : 2;
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          handleNudgeNode(selection.id, 0, step);
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          handleNudgeNode(selection.id, 0, -step);
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          handleNudgeNode(selection.id, -step, 0);
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          handleNudgeNode(selection.id, step, 0);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleDeleteSelection, handleRedo, handleUndo, selection.kind]);
+  }, [
+    handleDeleteSelection,
+    handleDuplicateNode,
+    handleNudgeNode,
+    handleRedo,
+    handleTogglePinNode,
+    handleUndo,
+    selection,
+    viewMode,
+  ]);
 
   const handleRawJsonChange = useCallback((nextText: string) => {
     setRawJson(nextText);
