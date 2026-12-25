@@ -3,6 +3,9 @@ import {
   ArrowRight,
   Bot,
   Braces,
+  Check,
+  Copy,
+  ExternalLink,
   GitBranch,
   Layers,
   Pencil,
@@ -260,6 +263,80 @@ const PinningComparison: React.FC<{
     </div>
   );
 };
+
+const REPO_FILES_URL = 'https://github.com/YasafVol/glyph/blob/main';
+
+const CLONE_COMMAND =
+  'git clone https://github.com/YasafVol/glyph.git && cd glyph && npm install';
+
+const MCP_SNIPPET = `{
+  "mcpServers": {
+    "glyph": {
+      "command": "npm",
+      "args": ["run", "--silent", "mcp"],
+      "cwd": "/path/to/glyph"
+    }
+  }
+}`;
+
+const MCP_TOOL_PILLS = [
+  { name: 'glyph_validate' },
+  { name: 'glyph_render', note: 'inline PNG' },
+  { name: 'glyph_inspect' },
+  { name: 'glyph_guide' },
+];
+
+const CopySnippet: React.FC<{ code: string; label: string }> = ({
+  code,
+  label,
+}) => {
+  const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
+
+  useEffect(() => {
+    if (status === 'idle') return;
+    const timer = window.setTimeout(() => setStatus('idle'), 1500);
+    return () => window.clearTimeout(timer);
+  }, [status]);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setStatus('copied');
+    } catch {
+      setStatus('failed');
+    }
+  };
+
+  return (
+    <div className="agent-snippet">
+      <pre>
+        <code>{code}</code>
+      </pre>
+      <button
+        type="button"
+        className="top-btn agent-copy-btn"
+        onClick={handleCopy}
+        aria-label={`Copy ${label}`}
+      >
+        {status === 'copied' ? <Check size={13} /> : <Copy size={13} />}
+        <span aria-live="polite">
+          {status === 'copied'
+            ? 'Copied!'
+            : status === 'failed'
+              ? 'Copy failed'
+              : 'Copy'}
+        </span>
+      </button>
+    </div>
+  );
+};
+
+const RepoFileLink: React.FC<{ path: string }> = ({ path }) => (
+  <a href={`${REPO_FILES_URL}/${path}`} target="_blank" rel="noreferrer">
+    <code>{path}</code>
+    <ExternalLink size={11} />
+  </a>
+);
 
 interface LandingPageProps {
   onOpenEditor: (presetKey?: string) => void;
@@ -777,6 +854,82 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenEditor }) => {
                 <p>Start fresh from a minimal 3-node flowchart</p>
               </div>
             </button>
+          </div>
+        </section>
+
+        {/* Get started with the agent skill / MCP server */}
+        <section id="agents" className="agents-section">
+          <div className="section-head">
+            <span className="section-eyebrow">AI Agents</span>
+            <h2 className="section-heading">Give your agent the Glyph skill</h2>
+            <p className="section-sub">
+              No global CLI to install. Load the spatial semantics skill or
+              connect the stdio MCP server so agents can validate, render PNGs,
+              inspect overlaps, and iterate directly on <code>.glyph.json</code>.
+            </p>
+          </div>
+
+          <div className="agents-grid">
+            <article className="agents-card">
+              <div className="agents-card-top">
+                <div className="benefit-icon">
+                  <Bot size={17} />
+                </div>
+                <h3>Agent Skill</h3>
+                <span className="pillar-tag">SKILL.md + GLYPH.md</span>
+              </div>
+              <ol className="agents-steps">
+                <li>
+                  Clone &amp; install dependencies
+                  <CopySnippet code={CLONE_COMMAND} label="clone command" />
+                </li>
+                <li>
+                  Load <code>skills/glyph/SKILL.md</code> into your agent (Claude
+                  Code, Cursor, T3 Code, Codex, or Antigravity)
+                </li>
+                <li>
+                  Agent follows <code>GLYPH.md</code> (
+                  <code>validate → render → inspect → patch</code>)
+                </li>
+              </ol>
+              <div className="agents-card-footer">
+                <RepoFileLink path="skills/glyph/SKILL.md" />
+                <RepoFileLink path="GLYPH.md" />
+              </div>
+            </article>
+
+            <article className="agents-card">
+              <div className="agents-card-top">
+                <div className="benefit-icon">
+                  <Braces size={17} />
+                </div>
+                <h3>MCP Server</h3>
+                <span className="pillar-tag">stdio</span>
+              </div>
+              <CopySnippet code={MCP_SNIPPET} label="MCP config" />
+              <p>
+                Replace <code>/path/to/glyph</code> with your checkout.
+              </p>
+              <ul className="agents-tools" aria-label="MCP tools">
+                {MCP_TOOL_PILLS.map(({ name, note }) => (
+                  <li key={name}>
+                    <code>{name}</code>
+                    {note && <span>{note}</span>}
+                  </li>
+                ))}
+              </ul>
+              <div className="agents-card-footer">
+                <button
+                  type="button"
+                  className="top-btn"
+                  onClick={() => setAgentSetupOpen(true)}
+                  aria-haspopup="dialog"
+                >
+                  Full MCP &amp; JS Library Setup
+                  <ArrowRight size={13} />
+                </button>
+              </div>
+            </article>
           </div>
         </section>
 

@@ -1824,6 +1824,117 @@ body,
   border-radius: 4px;
 }
 
+/* Use with AI agents */
+.agents-section {
+  scroll-margin-top: 74px;
+}
+
+.section-sub code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.agents-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 720px) {
+  .agents-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.agents-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.agents-card-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.agents-card h3 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.agents-card-top .pillar-tag {
+  margin-left: auto;
+}
+
+.agents-card code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text);
+}
+
+.agents-card .agent-snippet pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.agents-steps {
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.agents-steps .agent-snippet {
+  margin-top: 6px;
+}
+
+.agents-tools {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.agents-tools li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  font-size: 11px;
+}
+
+.agents-card-footer {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.agents-card-footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+}
+
+.agents-card-footer a code {
+  color: inherit;
+}
+
 .landing-footer {
   max-width: 1080px;
   margin: 0 auto;
