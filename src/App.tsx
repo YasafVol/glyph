@@ -173,6 +173,8 @@ export const App: React.FC = () => {
   const copyTimerRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const layoutVersionRef = useRef(0);
+  const docRef = useRef(doc);
+  docRef.current = doc;
 
   useEffect(() => {
     return () => {
@@ -532,7 +534,13 @@ export const App: React.FC = () => {
     const result = parseAndValidateJson(nextText);
     setDiagnostics(result.diagnostics);
     if (result.ok) {
-      setDoc(result.document);
+      const current = docRef.current;
+      if (serializeDocument(current) !== serializeDocument(result.document)) {
+        setUndoStack((stack) => [...stack.slice(-49), current]);
+        setRedoStack([]);
+        docRef.current = result.document;
+        setDoc(result.document);
+      }
     }
   }, []);
 
@@ -880,6 +888,12 @@ export const App: React.FC = () => {
       const result = parseAndValidateJson(text);
       setDiagnostics(result.diagnostics);
       if (result.ok) {
+        const current = docRef.current;
+        if (serializeDocument(current) !== serializeDocument(result.document)) {
+          setUndoStack((stack) => [...stack.slice(-49), current]);
+          setRedoStack([]);
+          docRef.current = result.document;
+        }
         setDoc(result.document);
         setSelection({ kind: 'document' });
         setTimeout(() => setFitSignal((s) => s + 1), 60);

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -115,6 +115,54 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   const [copied, setCopied] = useState(false);
   const [idDraft, setIdDraft] = useState<string | null>(null);
   const [idError, setIdError] = useState<string | null>(null);
+  const [pendingJumpLine, setPendingJumpLine] = useState<{
+    line: number;
+    column?: number;
+  } | null>(null);
+  const jsonTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const jsonGutterRef = useRef<HTMLDivElement | null>(null);
+
+  const lineCount = useMemo(() => rawJson.split('\n').length, [rawJson]);
+
+  useEffect(() => {
+    if (activeTab !== 'json' || !pendingJumpLine) return;
+    const textarea = jsonTextareaRef.current;
+    if (!textarea) return;
+
+    const { line, column } = pendingJumpLine;
+    const lines = rawJson.split('\n');
+    const clampedLine = Math.max(1, Math.min(line, lines.length));
+    let offset = 0;
+    for (let i = 0; i < clampedLine - 1; i++) {
+      offset += lines[i].length + 1;
+    }
+    if (column !== undefined) {
+      const colOffset = Math.max(
+        0,
+        Math.min(column - 1, lines[clampedLine - 1].length),
+      );
+      offset += colOffset;
+    }
+
+    textarea.focus();
+    textarea.setSelectionRange(offset, offset);
+
+    const computedLineHeight =
+      parseFloat(window.getComputedStyle(textarea).lineHeight) || 18;
+    const targetScrollTop = Math.max(0, (clampedLine - 3) * computedLineHeight);
+    textarea.scrollTop = targetScrollTop;
+    if (jsonGutterRef.current) {
+      jsonGutterRef.current.scrollTop = textarea.scrollTop;
+    }
+    setPendingJumpLine(null);
+  }, [activeTab, pendingJumpLine, rawJson]);
+
+  const jumpToJsonLine = (line?: number, column?: number) => {
+    if (line !== undefined) {
+      setPendingJumpLine({ line, column });
+    }
+    onTabChange('json');
+  };
 
   const errorCount = diagnostics.filter((d) => d.severity === 'error').length;
   const warnCount = diagnostics.filter((d) => d.severity === 'warning').length;
@@ -921,12 +969,32 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               </button>
             </div>
           </div>
-          <textarea
-            className="json-editor"
-            spellCheck={false}
-            value={rawJson}
-            onChange={(e) => onRawJsonChange(e.target.value)}
-          />
+          <div className="json-editor-wrap">
+            <div
+              ref={jsonGutterRef}
+              className="json-gutter"
+              aria-hidden="true"
+            >
+              {Array.from({ length: lineCount }, (_, i) => (
+                <div key={i + 1} className="json-gutter-line">
+                  {i + 1}
+                </div>
+              ))}
+            </div>
+            <textarea
+              ref={jsonTextareaRef}
+              className="json-editor"
+              spellCheck={false}
+              wrap="off"
+              value={rawJson}
+              onChange={(e) => onRawJsonChange(e.target.value)}
+              onScroll={(e) => {
+                if (jsonGutterRef.current) {
+                  jsonGutterRef.current.scrollTop = e.currentTarget.scrollTop;
+                }
+              }}
+            />
+          </div>
         </div>
       )}
 
@@ -947,7 +1015,12 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   <button
                     type="button"
                     className="mini-btn"
-                    onClick={() => onTabChange('json')}
+                    onClick={() => {
+                      const firstWithLine = diagnostics.find(
+                        (d) => d.severity === 'error' && d.line !== undefined,
+                      );
+                      jumpToJsonLine(firstWithLine?.line, firstWithLine?.column);
+                    }}
                   >
                     <Code2 size={12} />
                     Fix in JSON
@@ -983,6 +1056,16 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                         )}
                       </div>
                       <p>{d.message}</p>
+                      {d.line !== undefined && (
+                        <button
+                          type="button"
+                          className="mini-btn diag-jump-btn"
+                          onClick={() => jumpToJsonLine(d.line, d.column)}
+                        >
+                          <Code2 size={11} />
+                          Fix in JSON
+                        </button>
+                      )}
                     </div>
                   </li>
                 ))}

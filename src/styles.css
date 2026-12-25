@@ -694,9 +694,37 @@ body,
   gap: 6px;
 }
 
+.json-editor-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+  background: #fbfdff;
+}
+
+.json-gutter {
+  flex-shrink: 0;
+  min-width: 38px;
+  padding: 10px 8px 10px 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: right;
+  color: var(--text-muted);
+  background: var(--surface-alt);
+  border-right: 1px solid var(--border);
+  overflow: hidden;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.json-gutter-line {
+  height: 1.5em;
+}
+
 .json-editor {
   flex: 1;
-  width: 100%;
+  min-width: 0;
   border: none;
   resize: none;
   padding: 10px 12px;
@@ -706,6 +734,8 @@ body,
   color: var(--text);
   background: #fbfdff;
   outline: none;
+  overflow: auto;
+  white-space: pre;
 }
 
 /* Diagnostics */
@@ -790,6 +820,10 @@ body,
   font-family: var(--font-mono);
   font-size: 10.5px;
   color: var(--text-muted);
+}
+
+.diag-jump-btn {
+  margin-top: 6px;
 }
 
 .orientation-btn {
