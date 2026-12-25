@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ArrowRight,
   Box,
   FileCode2,
   Folder,
+  Pencil,
   Pin,
   Plus,
   Settings,
@@ -18,6 +19,7 @@ interface OutlinePanelProps {
   onUpdateSettings: (patch: Partial<EditorSettings>) => void;
   onSelect: (selection: Selection) => void;
   onRenameDocument: (title: string) => void;
+  onRenameGroup: (groupId: string, label: string) => void;
   onAddNode: () => void;
   onAddEdge: () => void;
   onAddGroup: () => void;
@@ -30,13 +32,36 @@ export const OutlinePanel: React.FC<OutlinePanelProps> = ({
   onUpdateSettings,
   onSelect,
   onRenameDocument,
+  onRenameGroup,
   onAddNode,
   onAddEdge,
   onAddGroup,
 }) => {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
+  const [editingGroupLabel, setEditingGroupLabel] = useState('');
+  const cancelEditRef = useRef(false);
   const groups = doc.groups ?? [];
   const currentDir = doc.layout?.direction ?? 'TB';
+
+  const startEditingGroup = (groupId: string, currentLabel: string) => {
+    cancelEditRef.current = false;
+    setEditingGroupId(groupId);
+    setEditingGroupLabel(currentLabel);
+  };
+
+  const commitEditingGroup = (groupId: string, originalLabel: string) => {
+    if (cancelEditRef.current) {
+      cancelEditRef.current = false;
+      setEditingGroupId(null);
+      return;
+    }
+    const trimmed = editingGroupLabel.trim();
+    setEditingGroupId(null);
+    if (trimmed && trimmed !== originalLabel) {
+      onRenameGroup(groupId, trimmed);
+    }
+  };
 
   return (
     <aside className="pane pane-left">
@@ -184,17 +209,63 @@ export const OutlinePanel: React.FC<OutlinePanelProps> = ({
             {groups.map((group) => {
               const selected =
                 selection.kind === 'group' && selection.id === group.id;
+              const isEditing = editingGroupId === group.id;
               return (
                 <li key={group.id}>
-                  <button
-                    type="button"
+                  <div
                     className={`outline-item ${selected ? 'is-selected' : ''}`}
                     onClick={() => onSelect({ kind: 'group', id: group.id })}
+                    onDoubleClick={() => startEditingGroup(group.id, group.label)}
                   >
                     <Folder size={13} className="item-icon" />
-                    <span className="item-label">{group.label}</span>
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        className="outline-group-input"
+                        aria-label="Group label"
+                        autoFocus
+                        value={editingGroupLabel}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onChange={(e) => setEditingGroupLabel(e.target.value)}
+                        onBlur={() =>
+                          commitEditingGroup(group.id, group.label)
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            e.currentTarget.blur();
+                          } else if (e.key === 'Escape') {
+                            e.preventDefault();
+                            cancelEditRef.current = true;
+                            setEditingGroupId(null);
+                          }
+                        }}
+                      />
+                    ) : (
+                      <>
+                        <span
+                          className="item-label"
+                          title="Double-click to rename"
+                        >
+                          {group.label}
+                        </span>
+                        <button
+                          type="button"
+                          className="item-edit-btn"
+                          title="Rename group"
+                          aria-label={`Rename group ${group.label}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelect({ kind: 'group', id: group.id });
+                            startEditingGroup(group.id, group.label);
+                          }}
+                        >
+                          <Pencil size={11} />
+                        </button>
+                      </>
+                    )}
                     <span className="item-id">{group.id}</span>
-                  </button>
+                  </div>
                 </li>
               );
             })}

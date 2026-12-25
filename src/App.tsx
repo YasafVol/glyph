@@ -1015,6 +1015,20 @@ export const App: React.FC = () => {
     [handleUpdateDocument],
   );
 
+  const handleRenameGroup = useCallback(
+    (groupId: string, label: string) => {
+      const trimmed = label.trim();
+      if (!trimmed) return;
+      handleUpdateDocument((prev) => ({
+        ...prev,
+        groups: (prev.groups ?? []).map((g) =>
+          g.id === groupId ? { ...g, label: trimmed } : g,
+        ),
+      }));
+    },
+    [handleUpdateDocument],
+  );
+
   const errorCount = diagnostics.filter((d) => d.severity === 'error').length;
   const warnCount = diagnostics.filter((d) => d.severity === 'warning').length;
   const currentDirection: LayoutDirection = doc.layout?.direction ?? 'TB';
@@ -1235,6 +1249,7 @@ export const App: React.FC = () => {
             onUpdateSettings={handleUpdateSettings}
             onSelect={setSelection}
             onRenameDocument={handleRenameDocument}
+            onRenameGroup={handleRenameGroup}
             onAddNode={handleAddNode}
             onAddEdge={handleAddEdge}
             onAddGroup={handleAddGroup}
