@@ -1,6 +1,7 @@
 import ELK, { type ElkExtendedEdge, type ElkNode } from 'elkjs/lib/elk.bundled.js';
 import type {
   GlyphDocument,
+  GlyphGroup,
   GlyphNode,
   LayoutDirection,
   LayoutResult,
@@ -51,21 +52,23 @@ export function measureNode(node: GlyphNode): { width: number; height: number } 
   const longestLine = Math.max(...lines.map((l) => l.length), 4);
   const extraHeight = Math.max(0, lines.length - 1) * 16;
   const charWidth = 7.6;
+  const boostW = node.importance === 'primary' ? 16 : 0;
+  const boostH = node.importance === 'primary' ? 8 : 0;
 
   if (kind === 'decision') {
     const width = Math.min(260, Math.max(136, Math.round(longestLine * charWidth + 56)));
-    return { width, height: 74 + extraHeight };
+    return { width: width + boostW, height: 74 + extraHeight + boostH };
   }
   if (kind === 'start' || kind === 'end') {
     const width = Math.min(240, Math.max(118, Math.round(longestLine * charWidth + 44)));
-    return { width, height: 46 + extraHeight };
+    return { width: width + boostW, height: 46 + extraHeight + boostH };
   }
   if (kind === 'note') {
     const width = Math.min(250, Math.max(120, Math.round(longestLine * charWidth + 36)));
-    return { width, height: 48 + extraHeight };
+    return { width: width + boostW, height: 48 + extraHeight + boostH };
   }
   const width = Math.min(260, Math.max(136, Math.round(longestLine * charWidth + 44)));
-  return { width, height: 52 + extraHeight };
+  return { width: width + boostW, height: 52 + extraHeight + boostH };
 }
 
 export interface LayoutOptions {
@@ -445,33 +448,58 @@ export async function layoutDocument(
   const nodeMap = new Map<string, GlyphNode>();
   doc.nodes.forEach((n) => nodeMap.set(n.id, n));
 
-  const groupMap = new Map<string, { id: string; label: string }>();
+  const groupMap = new Map<string, GlyphGroup>();
   (doc.groups ?? []).forEach((g) => groupMap.set(g.id, g));
 
-  const groupChildren = new Map<string, ElkNode[]>();
-  (doc.groups ?? []).forEach((g) => groupChildren.set(g.id, []));
-
-  const topLevelChildren: ElkNode[] = [];
-
-  for (const node of doc.nodes) {
-    const { width, height } = measureNode(node);
-    const elkNode: ElkNode = {
-      id: node.id,
-      width,
-      height,
-    };
-    if (node.group && groupChildren.has(node.group)) {
-      groupChildren.get(node.group)!.push(elkNode);
-    } else {
-      topLevelChildren.push(elkNode);
+  const validGroupParent = new Map<string, string>();
+  for (const group of doc.groups ?? []) {
+    if (!group.parent || !groupMap.has(group.parent) || group.parent === group.id) {
+      continue;
+    }
+    const visited = new Set<string>([group.id]);
+    let cur: string | undefined = group.parent;
+    let hasCycle = false;
+    while (cur) {
+      if (visited.has(cur)) {
+        hasCycle = true;
+        break;
+      }
+      visited.add(cur);
+      cur = groupMap.get(cur)?.parent;
+    }
+    if (!hasCycle) {
+      validGroupParent.set(group.id, group.parent);
     }
   }
 
+  function findLowestCommonGroup(
+    groupA?: string,
+    groupB?: string,
+  ): string | undefined {
+    if (!groupA || !groupB) return undefined;
+    if (!groupMap.has(groupA) || !groupMap.has(groupB)) return undefined;
+    const ancestorsA = new Set<string>();
+    let cur: string | undefined = groupA;
+    while (cur) {
+      ancestorsA.add(cur);
+      cur = validGroupParent.get(cur);
+    }
+    cur = groupB;
+    while (cur) {
+      if (ancestorsA.has(cur)) return cur;
+      cur = validGroupParent.get(cur);
+    }
+    return undefined;
+  }
+
+  const hasNumericRank = doc.nodes.some((n) => typeof n.rank === 'number');
+  const hasFeedbackEdge = doc.edges.some((e) => e.role === 'feedback');
+
+  const elkGroupNodes = new Map<string, ElkNode>();
   for (const group of doc.groups ?? []) {
-    const children = groupChildren.get(group.id) ?? [];
-    topLevelChildren.push({
+    elkGroupNodes.set(group.id, {
       id: `group:${group.id}`,
-      children,
+      children: [],
       layoutOptions: {
         'elk.padding': '[top=36,left=20,bottom=20,right=20]',
         'elk.spacing.nodeNode': String(nodeSpacing),
@@ -481,10 +509,56 @@ export async function layoutDocument(
     });
   }
 
+  const topLevelChildren: ElkNode[] = [];
+
+  for (const node of doc.nodes) {
+    const { width, height } = measureNode(node);
+    const nodeLayoutOptions: Record<string, string> = {};
+    if (node.rank === 'first') {
+      nodeLayoutOptions['elk.layered.layering.layerConstraint'] = 'FIRST';
+    } else if (node.rank === 'last') {
+      nodeLayoutOptions['elk.layered.layering.layerConstraint'] = 'LAST';
+    } else if (typeof node.rank === 'number') {
+      nodeLayoutOptions['elk.partitioning.partition'] = String(node.rank);
+    }
+
+    const elkNode: ElkNode = {
+      id: node.id,
+      width,
+      height,
+      ...(Object.keys(nodeLayoutOptions).length > 0
+        ? { layoutOptions: nodeLayoutOptions }
+        : {}),
+    };
+    if (node.group && elkGroupNodes.has(node.group)) {
+      elkGroupNodes.get(node.group)!.children!.push(elkNode);
+    } else {
+      topLevelChildren.push(elkNode);
+    }
+  }
+
+  for (const group of doc.groups ?? []) {
+    const elkGroup = elkGroupNodes.get(group.id)!;
+    const parentId = validGroupParent.get(group.id);
+    if (parentId && elkGroupNodes.has(parentId)) {
+      elkGroupNodes.get(parentId)!.children!.push(elkGroup);
+    } else {
+      topLevelChildren.push(elkGroup);
+    }
+  }
+
   const elkEdges: ElkExtendedEdge[] = doc.edges.map((edge) => ({
     id: edge.id,
     sources: [edge.source],
     targets: [edge.target],
+    ...(hasFeedbackEdge
+      ? {
+          layoutOptions: {
+            'elk.layered.priority.direction':
+              edge.role === 'feedback' ? '0' : '10',
+          },
+        }
+      : {}),
     ...(edge.label
       ? {
           labels: [
@@ -508,9 +582,13 @@ export async function layoutDocument(
       'elk.edgeRouting': 'ORTHOGONAL',
       'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
       'elk.padding': '[top=36,left=36,bottom=36,right=36]',
+      'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
       'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP',
       'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF',
-      'elk.layered.cycleBreaking.strategy': 'DEPTH_FIRST',
+      'elk.layered.cycleBreaking.strategy': hasFeedbackEdge
+        ? 'GREEDY_MODEL_ORDER'
+        : 'DEPTH_FIRST',
+      ...(hasNumericRank ? { 'elk.partitioning.activate': 'true' } : {}),
     },
     children: topLevelChildren,
     edges: elkEdges,
@@ -570,20 +648,30 @@ export async function layoutDocument(
 
   walk(laidOut, 0, yShift);
 
-  // If any member of a group is pinned, expand/adjust the group bounds to wrap its members
-  for (const pg of positionedGroups) {
-    const members = Array.from(positionedNodesMap.values()).filter(
+  // If any member of a group (or nested child group) is pinned, expand/adjust the group bounds bottom-up
+  const adjustedGroups = new Set<string>();
+  for (let i = positionedGroups.length - 1; i >= 0; i -= 1) {
+    const pg = positionedGroups[i];
+    const memberNodes = Array.from(positionedNodesMap.values()).filter(
       (pn) => pn.node.group === pg.id,
     );
-    if (members.some((m) => m.pinned) && members.length > 0) {
-      const minX = Math.min(...members.map((m) => m.x)) - 20;
-      const minY = Math.min(...members.map((m) => m.y)) - 36;
-      const maxX = Math.max(...members.map((m) => m.x + m.width)) + 20;
-      const maxY = Math.max(...members.map((m) => m.y + m.height)) + 20;
+    const childGroups = positionedGroups.filter(
+      (cg) => validGroupParent.get(cg.id) === pg.id,
+    );
+    const hasPinned =
+      memberNodes.some((m) => m.pinned) ||
+      childGroups.some((cg) => adjustedGroups.has(cg.id));
+    const boxes = [...memberNodes, ...childGroups];
+    if (hasPinned && boxes.length > 0) {
+      const minX = Math.min(...boxes.map((b) => b.x)) - 20;
+      const minY = Math.min(...boxes.map((b) => b.y)) - 36;
+      const maxX = Math.max(...boxes.map((b) => b.x + b.width)) + 20;
+      const maxY = Math.max(...boxes.map((b) => b.y + b.height)) + 20;
       pg.x = Math.round(minX);
       pg.y = Math.round(minY);
       pg.width = Math.round(maxX - minX);
       pg.height = Math.round(maxY - minY);
+      adjustedGroups.add(pg.id);
     }
   }
 
@@ -666,13 +754,15 @@ export async function layoutDocument(
       const found = elkEdgeMap.get(edge.id);
       const section = found?.edge.sections?.[0];
       if (section) {
-        const sameGroup =
-          sourceNode.node.group &&
-          sourceNode.node.group === targetNode.node.group
-            ? containerOffsets.get(`group:${sourceNode.node.group}`)
-            : undefined;
-        const ox = sameGroup ? sameGroup.x : found!.offset.x;
-        const oy = sameGroup ? sameGroup.y : found!.offset.y;
+        const commonGroup = findLowestCommonGroup(
+          sourceNode.node.group,
+          targetNode.node.group,
+        );
+        const groupOffset = commonGroup
+          ? containerOffsets.get(`group:${commonGroup}`)
+          : undefined;
+        const ox = groupOffset ? groupOffset.x : found!.offset.x;
+        const oy = groupOffset ? groupOffset.y : found!.offset.y;
         points.push({ x: section.startPoint.x + ox, y: section.startPoint.y + oy });
         for (const bp of section.bendPoints ?? []) {
           points.push({ x: bp.x + ox, y: bp.y + oy });
