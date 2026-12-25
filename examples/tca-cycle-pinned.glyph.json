@@ -1,0 +1,339 @@
+{
+  "version": "0.1",
+  "id": "tca-cycle-pinned",
+  "title": "TCA (Krebs) Cycle & ETC Coupling (Semantic Pinned)",
+  "type": "flowchart",
+  "layout": {
+    "algorithm": "layered",
+    "direction": "LR",
+    "nodeSpacing": 44,
+    "rankSpacing": 68,
+    "edgeRouting": "orthogonal"
+  },
+  "groups": [
+    {
+      "id": "mito_matrix",
+      "label": "Mitochondrial Matrix",
+      "kind": "boundary"
+    },
+    {
+      "id": "inner_membrane",
+      "label": "Inner Mitochondrial Membrane",
+      "kind": "boundary"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "acetyl_coa",
+      "label": "Acetyl-CoA (2C)",
+      "kind": "start",
+      "group": "mito_matrix",
+      "pinned": true,
+      "position": { "x": -620, "y": -90 }
+    },
+    {
+      "id": "oaa",
+      "label": "Oxaloacetate (4C)",
+      "kind": "process",
+      "group": "mito_matrix",
+      "pinned": true,
+      "position": { "x": -180, "y": -250 }
+    },
+    {
+      "id": "cs",
+      "label": "Citrate Synthase",
+      "kind": "process",
+      "importance": "primary",
+      "group": "mito_matrix",
+      "description": "Rate-limiting pacemaker enzyme committing Acetyl-CoA to the TCA cycle.",
+      "pinned": true,
+      "position": { "x": -360, "y": -90 }
+    },
+    {
+      "id": "citrate",
+      "label": "Citrate (6C)",
+      "kind": "process",
+      "group": "mito_matrix",
+      "pinned": true,
+      "position": { "x": -360, "y": 110 }
+    },
+    {
+      "id": "idh",
+      "label": "Isocitrate DH",
+      "kind": "process",
+      "importance": "primary",
+      "group": "mito_matrix",
+      "description": "Key pacemaker enzyme generating CO2 and NADH.",
+      "pinned": true,
+      "position": { "x": -200, "y": 270 }
+    },
+    {
+      "id": "akg",
+      "label": "α-Ketoglutarate (5C)",
+      "kind": "process",
+      "group": "mito_matrix",
+      "pinned": true,
+      "position": { "x": 40, "y": 320 }
+    },
+    {
+      "id": "akgdh",
+      "label": "α-KGDH",
+      "kind": "process",
+      "importance": "primary",
+      "group": "mito_matrix",
+      "description": "Pacemaker dehydrogenase complex generating CO2 and NADH.",
+      "pinned": true,
+      "position": { "x": 280, "y": 270 }
+    },
+    {
+      "id": "succinyl_coa",
+      "label": "Succinyl-CoA (4C)",
+      "kind": "process",
+      "group": "mito_matrix",
+      "pinned": true,
+      "position": { "x": 380, "y": 200 }
+    },
+    {
+      "id": "succinate",
+      "label": "Succinate (4C)",
+      "kind": "process",
+      "group": "mito_matrix",
+      "pinned": true,
+      "position": { "x": 380, "y": 85 }
+    },
+    {
+      "id": "sdh",
+      "label": "SDH / Complex II",
+      "kind": "process",
+      "importance": "primary",
+      "group": "mito_matrix",
+      "description": "Succinate dehydrogenase embedded at the inner membrane; transfers electrons to ubiquinone via FADH2.",
+      "pinned": true,
+      "position": { "x": 380, "y": -90 }
+    },
+    {
+      "id": "fumarate",
+      "label": "Fumarate (4C)",
+      "kind": "process",
+      "group": "mito_matrix",
+      "pinned": true,
+      "position": { "x": 240, "y": -230 }
+    },
+    {
+      "id": "malate",
+      "label": "Malate (4C)",
+      "kind": "process",
+      "group": "mito_matrix",
+      "pinned": true,
+      "position": { "x": 40, "y": -270 }
+    },
+    {
+      "id": "nadh_atp",
+      "label": "High NADH / ATP",
+      "kind": "io",
+      "importance": "secondary",
+      "group": "mito_matrix",
+      "description": "Reducing-equivalent and energy-charge hub inhibiting TCA pacemakers and fueling the ETC.",
+      "pinned": true,
+      "position": { "x": -90, "y": -10 }
+    },
+    {
+      "id": "ca_adp",
+      "label": "Ca2+ / ADP",
+      "kind": "io",
+      "importance": "secondary",
+      "group": "mito_matrix",
+      "description": "Allosteric activation signal for energy-demand upregulation.",
+      "pinned": true,
+      "position": { "x": 40, "y": 170 }
+    },
+    {
+      "id": "etc",
+      "label": "ETC / OXPHOS",
+      "kind": "process",
+      "importance": "primary",
+      "group": "inner_membrane",
+      "description": "Electron transport chain complexes pumping protons across the inner mitochondrial membrane.",
+      "pinned": true,
+      "position": { "x": 700, "y": -40 }
+    },
+    {
+      "id": "atp_out",
+      "label": "ATP Synthesis",
+      "kind": "end",
+      "group": "inner_membrane",
+      "pinned": true,
+      "position": { "x": 700, "y": -210 }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_oaa_cs",
+      "source": "oaa",
+      "target": "cs",
+      "sourceSide": "west",
+      "targetSide": "south"
+    },
+    {
+      "id": "e_acetyl_cs",
+      "source": "acetyl_coa",
+      "target": "cs",
+      "label": "2C entry",
+      "sourceSide": "east",
+      "targetSide": "west"
+    },
+    {
+      "id": "e_cs_citrate",
+      "source": "cs",
+      "target": "citrate",
+      "sourceSide": "north",
+      "targetSide": "south"
+    },
+    {
+      "id": "e_citrate_idh",
+      "source": "citrate",
+      "target": "idh",
+      "sourceSide": "north",
+      "targetSide": "west"
+    },
+    {
+      "id": "e_idh_akg",
+      "source": "idh",
+      "target": "akg",
+      "label": "CO2 + NADH",
+      "sourceSide": "east",
+      "targetSide": "west"
+    },
+    {
+      "id": "e_akg_akgdh",
+      "source": "akg",
+      "target": "akgdh",
+      "sourceSide": "east",
+      "targetSide": "west"
+    },
+    {
+      "id": "e_akgdh_succinyl",
+      "source": "akgdh",
+      "target": "succinyl_coa",
+      "label": "CO2 + NADH",
+      "sourceSide": "east",
+      "targetSide": "north"
+    },
+    {
+      "id": "e_succinyl_succinate",
+      "source": "succinyl_coa",
+      "target": "succinate",
+      "label": "GTP",
+      "sourceSide": "south",
+      "targetSide": "north"
+    },
+    {
+      "id": "e_succinate_sdh",
+      "source": "succinate",
+      "target": "sdh",
+      "sourceSide": "south",
+      "targetSide": "north"
+    },
+    {
+      "id": "e_sdh_fumarate",
+      "source": "sdh",
+      "target": "fumarate",
+      "label": "FADH2",
+      "sourceSide": "south",
+      "targetSide": "east"
+    },
+    {
+      "id": "e_fumarate_malate",
+      "source": "fumarate",
+      "target": "malate",
+      "sourceSide": "west",
+      "targetSide": "east"
+    },
+    {
+      "id": "e_malate_oaa",
+      "source": "malate",
+      "target": "oaa",
+      "label": "NADH",
+      "sourceSide": "west",
+      "targetSide": "east"
+    },
+    {
+      "id": "e_sdh_etc",
+      "source": "sdh",
+      "target": "etc",
+      "label": "FADH2 → Q",
+      "sourceSide": "east",
+      "targetSide": "west"
+    },
+    {
+      "id": "e_nadh_etc",
+      "source": "nadh_atp",
+      "target": "etc",
+      "label": "NADH → CI",
+      "role": "flow",
+      "sourceSide": "east",
+      "targetSide": "north"
+    },
+    {
+      "id": "e_etc_atp",
+      "source": "etc",
+      "target": "atp_out",
+      "label": "H+ gradient",
+      "sourceSide": "south",
+      "targetSide": "north"
+    },
+    {
+      "id": "e_nadh_inh_cs",
+      "source": "nadh_atp",
+      "target": "cs",
+      "label": "inhibit",
+      "kind": "dashed",
+      "role": "feedback",
+      "marker": "inhibit",
+      "sourceSide": "west",
+      "targetSide": "east"
+    },
+    {
+      "id": "e_nadh_inh_idh",
+      "source": "nadh_atp",
+      "target": "idh",
+      "label": "inhibit",
+      "kind": "dashed",
+      "role": "feedback",
+      "marker": "inhibit",
+      "sourceSide": "north",
+      "targetSide": "south"
+    },
+    {
+      "id": "e_nadh_inh_akgdh",
+      "source": "nadh_atp",
+      "target": "akgdh",
+      "label": "inhibit",
+      "kind": "dashed",
+      "role": "feedback",
+      "marker": "inhibit",
+      "sourceSide": "north",
+      "targetSide": "south"
+    },
+    {
+      "id": "e_ca_act_idh",
+      "source": "ca_adp",
+      "target": "idh",
+      "label": "activate",
+      "kind": "dotted",
+      "role": "async",
+      "sourceSide": "west",
+      "targetSide": "east"
+    },
+    {
+      "id": "e_ca_act_akgdh",
+      "source": "ca_adp",
+      "target": "akgdh",
+      "label": "activate",
+      "kind": "dotted",
+      "role": "async",
+      "sourceSide": "east",
+      "targetSide": "west"
+    }
+  ]
+}

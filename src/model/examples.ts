@@ -5,6 +5,8 @@ import webArchitecture from '../../examples/web-architecture.glyph.json';
 import konigsbergBridges from '../../examples/konigsberg-bridges.glyph.json';
 import glycolysisPinned from '../../examples/glycolysis-pinned.glyph.json';
 import glycolysisUnpinned from '../../examples/glycolysis-unpinned.glyph.json';
+import tcaCyclePinned from '../../examples/tca-cycle-pinned.glyph.json';
+import tcaCycleUnpinned from '../../examples/tca-cycle-unpinned.glyph.json';
 import type { GlyphDocument } from './types';
 
 export interface ExamplePreset {
@@ -56,6 +58,18 @@ export const EXAMPLE_PRESETS: ExamplePreset[] = [
     name: 'Glycolysis (Unpinned Baseline)',
     description: 'Same metabolic graph under blind auto-layout (before semantic pinning)',
     document: glycolysisUnpinned as GlyphDocument,
+  },
+  {
+    key: 'tca-cycle-pinned',
+    name: 'TCA Cycle & ETC (Semantic Pinned)',
+    description: 'Circular Krebs ring, 3 regulatory pacemakers & SDH/Complex II membrane coupling',
+    document: tcaCyclePinned as GlyphDocument,
+  },
+  {
+    key: 'tca-cycle-unpinned',
+    name: 'TCA Cycle & ETC (Unpinned Baseline)',
+    description: 'Same cyclic graph collapsed into a vertical DAG by blind auto-layout',
+    document: tcaCycleUnpinned as GlyphDocument,
   },
 ];
 

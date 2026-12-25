@@ -1,0 +1,244 @@
+{
+  "version": "0.1",
+  "id": "tca-cycle-unpinned",
+  "title": "TCA (Krebs) Cycle & ETC Coupling (Unpinned Auto-Layout)",
+  "type": "flowchart",
+  "layout": {
+    "algorithm": "layered",
+    "direction": "TB",
+    "nodeSpacing": 44,
+    "rankSpacing": 68,
+    "edgeRouting": "orthogonal"
+  },
+  "groups": [
+    {
+      "id": "mito_matrix",
+      "label": "Mitochondrial Matrix"
+    },
+    {
+      "id": "inner_membrane",
+      "label": "Inner Mitochondrial Membrane"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "acetyl_coa",
+      "label": "Acetyl-CoA (2C)",
+      "kind": "start",
+      "group": "mito_matrix"
+    },
+    {
+      "id": "oaa",
+      "label": "Oxaloacetate (4C)",
+      "kind": "process",
+      "group": "mito_matrix"
+    },
+    {
+      "id": "cs",
+      "label": "Citrate Synthase",
+      "kind": "process",
+      "group": "mito_matrix",
+      "description": "Rate-limiting pacemaker enzyme committing Acetyl-CoA to the TCA cycle."
+    },
+    {
+      "id": "citrate",
+      "label": "Citrate (6C)",
+      "kind": "process",
+      "group": "mito_matrix"
+    },
+    {
+      "id": "idh",
+      "label": "Isocitrate DH",
+      "kind": "process",
+      "group": "mito_matrix",
+      "description": "Key pacemaker enzyme generating CO2 and NADH."
+    },
+    {
+      "id": "akg",
+      "label": "α-Ketoglutarate (5C)",
+      "kind": "process",
+      "group": "mito_matrix"
+    },
+    {
+      "id": "akgdh",
+      "label": "α-KGDH",
+      "kind": "process",
+      "group": "mito_matrix",
+      "description": "Pacemaker dehydrogenase complex generating CO2 and NADH."
+    },
+    {
+      "id": "succinyl_coa",
+      "label": "Succinyl-CoA (4C)",
+      "kind": "process",
+      "group": "mito_matrix"
+    },
+    {
+      "id": "succinate",
+      "label": "Succinate (4C)",
+      "kind": "process",
+      "group": "mito_matrix"
+    },
+    {
+      "id": "sdh",
+      "label": "SDH / Complex II",
+      "kind": "process",
+      "group": "mito_matrix",
+      "description": "Succinate dehydrogenase embedded at the inner membrane; transfers electrons to ubiquinone via FADH2."
+    },
+    {
+      "id": "fumarate",
+      "label": "Fumarate (4C)",
+      "kind": "process",
+      "group": "mito_matrix"
+    },
+    {
+      "id": "malate",
+      "label": "Malate (4C)",
+      "kind": "process",
+      "group": "mito_matrix"
+    },
+    {
+      "id": "nadh_atp",
+      "label": "High NADH / ATP",
+      "kind": "io",
+      "group": "mito_matrix",
+      "description": "Reducing-equivalent and energy-charge hub inhibiting TCA pacemakers and fueling the ETC."
+    },
+    {
+      "id": "ca_adp",
+      "label": "Ca2+ / ADP",
+      "kind": "io",
+      "group": "mito_matrix",
+      "description": "Allosteric activation signal for energy-demand upregulation."
+    },
+    {
+      "id": "etc",
+      "label": "ETC / OXPHOS",
+      "kind": "process",
+      "group": "inner_membrane",
+      "description": "Electron transport chain complexes pumping protons across the inner mitochondrial membrane."
+    },
+    {
+      "id": "atp_out",
+      "label": "ATP Synthesis",
+      "kind": "end",
+      "group": "inner_membrane"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_oaa_cs",
+      "source": "oaa",
+      "target": "cs"
+    },
+    {
+      "id": "e_acetyl_cs",
+      "source": "acetyl_coa",
+      "target": "cs",
+      "label": "2C entry"
+    },
+    {
+      "id": "e_cs_citrate",
+      "source": "cs",
+      "target": "citrate"
+    },
+    {
+      "id": "e_citrate_idh",
+      "source": "citrate",
+      "target": "idh"
+    },
+    {
+      "id": "e_idh_akg",
+      "source": "idh",
+      "target": "akg",
+      "label": "CO2 + NADH"
+    },
+    {
+      "id": "e_akg_akgdh",
+      "source": "akg",
+      "target": "akgdh"
+    },
+    {
+      "id": "e_akgdh_succinyl",
+      "source": "akgdh",
+      "target": "succinyl_coa",
+      "label": "CO2 + NADH"
+    },
+    {
+      "id": "e_succinyl_succinate",
+      "source": "succinyl_coa",
+      "target": "succinate",
+      "label": "GTP"
+    },
+    {
+      "id": "e_succinate_sdh",
+      "source": "succinate",
+      "target": "sdh"
+    },
+    {
+      "id": "e_sdh_fumarate",
+      "source": "sdh",
+      "target": "fumarate",
+      "label": "FADH2"
+    },
+    {
+      "id": "e_fumarate_malate",
+      "source": "fumarate",
+      "target": "malate"
+    },
+    {
+      "id": "e_malate_oaa",
+      "source": "malate",
+      "target": "oaa",
+      "label": "NADH"
+    },
+    {
+      "id": "e_sdh_etc",
+      "source": "sdh",
+      "target": "etc",
+      "label": "FADH2 → Q"
+    },
+    {
+      "id": "e_nadh_etc",
+      "source": "nadh_atp",
+      "target": "etc",
+      "label": "NADH → CI"
+    },
+    {
+      "id": "e_etc_atp",
+      "source": "etc",
+      "target": "atp_out",
+      "label": "H+ gradient"
+    },
+    {
+      "id": "e_nadh_inh_cs",
+      "source": "nadh_atp",
+      "target": "cs",
+      "label": "inhibit"
+    },
+    {
+      "id": "e_nadh_inh_idh",
+      "source": "nadh_atp",
+      "target": "idh",
+      "label": "inhibit"
+    },
+    {
+      "id": "e_nadh_inh_akgdh",
+      "source": "nadh_atp",
+      "target": "akgdh",
+      "label": "inhibit"
+    },
+    {
+      "id": "e_ca_act_idh",
+      "source": "ca_adp",
+      "target": "idh",
+      "label": "activate"
+    },
+    {
+      "id": "e_ca_act_akgdh",
+      "source": "ca_adp",
+      "target": "akgdh",
+      "label": "activate"
+    }
+  ]
+}
