@@ -65,6 +65,182 @@ describe('Glyph validator', () => {
       expect(reparsed.document).toEqual(original);
     }
   });
+
+  it('validates and preserves semantic node, edge, and group fields', () => {
+    const doc: GlyphDocument = {
+      version: '0.1',
+      title: 'Semantic Fields',
+      groups: [
+        { id: 'inner', label: 'Inner', kind: 'cluster', parent: 'outer' },
+        { id: 'outer', label: 'Outer', kind: 'boundary' },
+        { id: 'side', label: 'Side', kind: 'zone', parent: 'outer' },
+      ],
+      nodes: [
+        {
+          id: 'entry',
+          label: 'Entry',
+          importance: 'primary',
+          rank: 'first',
+          group: 'inner',
+        },
+        {
+          id: 'mid',
+          label: 'Middle',
+          importance: 'normal',
+          rank: 1,
+          group: 'inner',
+        },
+        {
+          id: 'zero',
+          label: 'Zero Rank',
+          importance: 'secondary',
+          rank: 0,
+          group: 'side',
+        },
+        {
+          id: 'exit',
+          label: 'Exit',
+          importance: 'primary',
+          rank: 'last',
+          group: 'outer',
+        },
+      ],
+      edges: [
+        {
+          id: 'e_flow',
+          source: 'entry',
+          target: 'mid',
+          role: 'flow',
+          marker: 'arrow',
+        },
+        {
+          id: 'e_fb',
+          source: 'mid',
+          target: 'entry',
+          role: 'feedback',
+          marker: 'inhibit',
+        },
+        {
+          id: 'e_async',
+          source: 'mid',
+          target: 'exit',
+          role: 'async',
+          marker: 'arrow',
+        },
+      ],
+    };
+
+    const result = validateDocumentObject(doc);
+    expect(result.ok).toBe(true);
+    expect(
+      result.diagnostics.filter((d) => d.severity === 'error'),
+    ).toHaveLength(0);
+
+    const reparsed = parseAndValidateJson(serializeDocument(doc));
+    expect(reparsed.ok).toBe(true);
+    if (reparsed.ok) {
+      expect(reparsed.document).toEqual(doc);
+    }
+  });
+
+  it('rejects invalid semantic values for node, edge, and group fields', () => {
+    const invalid = {
+      version: '0.1',
+      title: 'Invalid Semantics',
+      groups: [
+        { id: 'g1', label: 'G1', kind: 'region', parent: 42 },
+      ],
+      nodes: [
+        { id: 'n1', label: 'N1', importance: 'critical', rank: -1 },
+        { id: 'n2', label: 'N2', rank: 1.5 },
+        { id: 'n3', label: 'N3', rank: 'middle' },
+      ],
+      edges: [
+        { id: 'e1', source: 'n1', target: 'n2', role: 'trigger', marker: 'diamond' },
+      ],
+    };
+
+    const result = validateDocumentObject(invalid);
+    expect(result.ok).toBe(false);
+    const paths = result.diagnostics.map((d) => d.path);
+    expect(paths).toContain('$.groups[0].kind');
+    expect(paths).toContain('$.groups[0].parent');
+    expect(paths).toContain('$.nodes[0].importance');
+    expect(paths).toContain('$.nodes[0].rank');
+    expect(paths).toContain('$.nodes[1].rank');
+    expect(paths).toContain('$.nodes[2].rank');
+    expect(paths).toContain('$.edges[0].role');
+    expect(paths).toContain('$.edges[0].marker');
+  });
+
+  it('rejects unknown, self-referential, and cyclic group parents', () => {
+    const unknownParent = validateDocumentObject({
+      version: '0.1',
+      title: 'Unknown Parent',
+      groups: [{ id: 'g1', label: 'G1', parent: 'missing' }],
+      nodes: [],
+      edges: [],
+    });
+    expect(unknownParent.ok).toBe(false);
+    expect(
+      unknownParent.diagnostics.some(
+        (d) =>
+          d.path === '$.groups[0].parent' &&
+          d.message.includes('unknown parent group "missing"'),
+      ),
+    ).toBe(true);
+
+    const selfParent = validateDocumentObject({
+      version: '0.1',
+      title: 'Self Parent',
+      groups: [{ id: 'g1', label: 'G1', parent: 'g1' }],
+      nodes: [],
+      edges: [],
+    });
+    expect(selfParent.ok).toBe(false);
+    expect(
+      selfParent.diagnostics.some(
+        (d) =>
+          d.path === '$.groups[0].parent' &&
+          d.message.includes('cannot reference itself'),
+      ),
+    ).toBe(true);
+
+    const twoCycle = validateDocumentObject({
+      version: '0.1',
+      title: 'Two Cycle',
+      groups: [
+        { id: 'a', label: 'A', parent: 'b' },
+        { id: 'b', label: 'B', parent: 'a' },
+      ],
+      nodes: [],
+      edges: [],
+    });
+    expect(twoCycle.ok).toBe(false);
+    expect(
+      twoCycle.diagnostics.some((d) =>
+        d.message.includes('cyclic parent chain'),
+      ),
+    ).toBe(true);
+
+    const threeCycle = validateDocumentObject({
+      version: '0.1',
+      title: 'Three Cycle',
+      groups: [
+        { id: 'a', label: 'A', parent: 'b' },
+        { id: 'b', label: 'B', parent: 'c' },
+        { id: 'c', label: 'C', parent: 'a' },
+      ],
+      nodes: [],
+      edges: [],
+    });
+    expect(threeCycle.ok).toBe(false);
+    expect(
+      threeCycle.diagnostics.filter((d) =>
+        d.message.includes('cyclic parent chain'),
+      ),
+    ).toHaveLength(3);
+  });
 });
 
 describe('ELK layout & SVG export', () => {

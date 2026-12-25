@@ -2,12 +2,16 @@ import type {
   DiagramType,
   Diagnostic,
   EdgeKind,
+  EdgeMarker,
+  EdgeRole,
   GlyphDocument,
   GlyphEdge,
   GlyphGroup,
   GlyphNode,
   GlyphPort,
+  GroupKind,
   LayoutDirection,
+  NodeImportance,
   NodeKind,
   PortSide,
   ThemePreset,
@@ -31,7 +35,15 @@ const NODE_KINDS = new Set<NodeKind>([
   'io',
   'note',
 ]);
+const NODE_IMPORTANCES = new Set<NodeImportance>([
+  'primary',
+  'normal',
+  'secondary',
+]);
 const EDGE_KINDS = new Set<EdgeKind>(['default', 'dashed', 'dotted']);
+const EDGE_ROLES = new Set<EdgeRole>(['flow', 'feedback', 'async']);
+const EDGE_MARKERS = new Set<EdgeMarker>(['arrow', 'inhibit']);
+const GROUP_KINDS = new Set<GroupKind>(['boundary', 'zone', 'cluster']);
 const PORT_SIDES = new Set<PortSide>(['north', 'south', 'east', 'west']);
 const THEME_PRESETS = new Set<ThemePreset>([
   'default',
@@ -192,6 +204,8 @@ export function validateDocumentObject(input: unknown): ValidationResult {
 
   // Validate groups
   const groupIds = new Set<string>();
+  const groupIndexById = new Map<string, number>();
+  const groupParents: Array<{ index: number; id?: string; parent: string }> = [];
   if (input.groups !== undefined) {
     if (!Array.isArray(input.groups)) {
       error('$.groups', 'groups must be an array.');
@@ -202,6 +216,7 @@ export function validateDocumentObject(input: unknown): ValidationResult {
           error(path, 'Group must be an object.');
           return;
         }
+        let validGroupId: string | undefined;
         if (typeof rawGroup.id !== 'string' || !ID_PATTERN.test(rawGroup.id)) {
           error(
             `${path}.id`,
@@ -211,6 +226,8 @@ export function validateDocumentObject(input: unknown): ValidationResult {
           error(`${path}.id`, `Duplicate group id "${rawGroup.id}".`);
         } else {
           groupIds.add(rawGroup.id);
+          groupIndexById.set(rawGroup.id, i);
+          validGroupId = rawGroup.id;
         }
         if (
           typeof rawGroup.label !== 'string' ||
@@ -218,7 +235,70 @@ export function validateDocumentObject(input: unknown): ValidationResult {
         ) {
           error(`${path}.label`, 'Group label must be a non-empty string.');
         }
+        if (
+          rawGroup.kind !== undefined &&
+          (typeof rawGroup.kind !== 'string' ||
+            !GROUP_KINDS.has(rawGroup.kind as GroupKind))
+        ) {
+          error(
+            `${path}.kind`,
+            `Invalid group kind ${JSON.stringify(rawGroup.kind)}. Expected: boundary, zone, or cluster.`,
+          );
+        }
+        if (rawGroup.parent !== undefined) {
+          if (typeof rawGroup.parent !== 'string') {
+            error(
+              `${path}.parent`,
+              'Group parent must be a parent group id string.',
+            );
+          } else {
+            groupParents.push({
+              index: i,
+              id: validGroupId,
+              parent: rawGroup.parent,
+            });
+          }
+        }
       });
+
+      const parentById = new Map<string, string>();
+      for (const entry of groupParents) {
+        const pPath = `$.groups[${entry.index}].parent`;
+        if (entry.id !== undefined && entry.parent === entry.id) {
+          error(
+            pPath,
+            `Group "${entry.id}" cannot reference itself as parent.`,
+          );
+        } else if (!groupIds.has(entry.parent)) {
+          error(
+            pPath,
+            `Group references unknown parent group "${entry.parent}".`,
+          );
+        } else if (entry.id !== undefined) {
+          parentById.set(entry.id, entry.parent);
+        }
+      }
+
+      const reportedCycle = new Set<string>();
+      for (const startId of parentById.keys()) {
+        const visited = new Set<string>();
+        let curr: string | undefined = startId;
+        while (curr !== undefined) {
+          if (visited.has(curr)) {
+            if (!reportedCycle.has(startId)) {
+              reportedCycle.add(startId);
+              const idx = groupIndexById.get(startId);
+              error(
+                `$.groups[${idx ?? 0}].parent`,
+                `Group "${startId}" has a cyclic parent chain.`,
+              );
+            }
+            break;
+          }
+          visited.add(curr);
+          curr = parentById.get(curr);
+        }
+      }
     }
   }
 
@@ -265,6 +345,31 @@ export function validateDocumentObject(input: unknown): ValidationResult {
           `${path}.kind`,
           `Invalid node kind ${JSON.stringify(rawNode.kind)}. Expected: process, start, end, decision, io, or note.`,
         );
+      }
+
+      if (
+        rawNode.importance !== undefined &&
+        (typeof rawNode.importance !== 'string' ||
+          !NODE_IMPORTANCES.has(rawNode.importance as NodeImportance))
+      ) {
+        error(
+          `${path}.importance`,
+          `Invalid node importance ${JSON.stringify(rawNode.importance)}. Expected: primary, normal, or secondary.`,
+        );
+      }
+
+      if (rawNode.rank !== undefined) {
+        const isNamedRank = rawNode.rank === 'first' || rawNode.rank === 'last';
+        const isNonNegativeInt =
+          typeof rawNode.rank === 'number' &&
+          Number.isInteger(rawNode.rank) &&
+          rawNode.rank >= 0;
+        if (!isNamedRank && !isNonNegativeInt) {
+          error(
+            `${path}.rank`,
+            `Invalid node rank ${JSON.stringify(rawNode.rank)}. Expected "first", "last", or a non-negative integer.`,
+          );
+        }
       }
 
       if (
@@ -498,6 +603,28 @@ export function validateDocumentObject(input: unknown): ValidationResult {
         error(
           `${path}.kind`,
           `Invalid edge kind ${JSON.stringify(rawEdge.kind)}. Expected: default, dashed, or dotted.`,
+        );
+      }
+
+      if (
+        rawEdge.role !== undefined &&
+        (typeof rawEdge.role !== 'string' ||
+          !EDGE_ROLES.has(rawEdge.role as EdgeRole))
+      ) {
+        error(
+          `${path}.role`,
+          `Invalid edge role ${JSON.stringify(rawEdge.role)}. Expected: flow, feedback, or async.`,
+        );
+      }
+
+      if (
+        rawEdge.marker !== undefined &&
+        (typeof rawEdge.marker !== 'string' ||
+          !EDGE_MARKERS.has(rawEdge.marker as EdgeMarker))
+      ) {
+        error(
+          `${path}.marker`,
+          `Invalid edge marker ${JSON.stringify(rawEdge.marker)}. Expected: arrow or inhibit.`,
         );
       }
     });

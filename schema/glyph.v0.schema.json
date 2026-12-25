@@ -126,7 +126,17 @@
       "additionalProperties": false,
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "label": { "type": "string", "minLength": 1 }
+        "label": { "type": "string", "minLength": 1 },
+        "kind": {
+          "type": "string",
+          "enum": ["boundary", "zone", "cluster"],
+          "default": "boundary",
+          "description": "Semantic container kind for visual hierarchy."
+        },
+        "parent": {
+          "$ref": "#/$defs/id",
+          "description": "Optional parent group identifier for nested containers."
+        }
       }
     },
     "node": {
@@ -140,6 +150,25 @@
           "type": "string",
           "enum": ["process", "start", "end", "decision", "io", "note"],
           "default": "process"
+        },
+        "importance": {
+          "type": "string",
+          "enum": ["primary", "normal", "secondary"],
+          "default": "normal",
+          "description": "Semantic visual prominence of the node."
+        },
+        "rank": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": ["first", "last"]
+            },
+            {
+              "type": "integer",
+              "minimum": 0
+            }
+          ],
+          "description": "Optional semantic ordering constraint along the layout direction."
         },
         "description": { "type": "string" },
         "group": { "$ref": "#/$defs/id" },
@@ -214,6 +243,18 @@
           "type": "string",
           "enum": ["default", "dashed", "dotted"],
           "default": "default"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["flow", "feedback", "async"],
+          "default": "flow",
+          "description": "Semantic role of the relationship."
+        },
+        "marker": {
+          "type": "string",
+          "enum": ["arrow", "inhibit"],
+          "default": "arrow",
+          "description": "Target endpoint marker style."
         }
       }
     }

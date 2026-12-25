@@ -10,7 +10,12 @@ export type EdgeRoutingStyle = 'orthogonal' | 'curved';
 export type RenderStyle = 'clean' | 'sketch';
 
 export type NodeKind = 'process' | 'start' | 'end' | 'decision' | 'io' | 'note';
+export type NodeImportance = 'primary' | 'normal' | 'secondary';
+export type NodeRank = 'first' | 'last' | number;
 export type EdgeKind = 'default' | 'dashed' | 'dotted';
+export type EdgeRole = 'flow' | 'feedback' | 'async';
+export type EdgeMarker = 'arrow' | 'inhibit';
+export type GroupKind = 'boundary' | 'zone' | 'cluster';
 export type PortSide = 'north' | 'south' | 'east' | 'west';
 export type ThemePreset = 'default' | 'minimal' | 'high-contrast';
 
@@ -28,6 +33,8 @@ export interface GlyphPort {
 export interface GlyphGroup {
   id: string;
   label: string;
+  kind?: GroupKind;
+  parent?: string;
 }
 
 export interface NodeStyle {
@@ -45,6 +52,8 @@ export interface GlyphNode {
   id: string;
   label: string;
   kind?: NodeKind;
+  importance?: NodeImportance;
+  rank?: NodeRank;
   description?: string;
   group?: string;
   ports?: GlyphPort[];
@@ -65,6 +74,8 @@ export interface GlyphEdge {
   waypoints?: Point[];
   label?: string;
   kind?: EdgeKind;
+  role?: EdgeRole;
+  marker?: EdgeMarker;
 }
 
 export interface GlyphLayoutConfig {
